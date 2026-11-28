@@ -167,6 +167,7 @@
   /* 単語リスト */
   .entry { margin-bottom: 18px; border-bottom: 1px solid #eee; padding-bottom: 10px; cursor: pointer; user-select: none; }
   .jp { font-size: 18px; color: #e0e0e0; white-space: pre-line; }
+  .entry.open .jp { user-select: text; -webkit-user-select: text; }
   .details { margin-top: 6px; color: #e0e0e0; font-size: 16px; display: flex; gap: 12px; align-items: center; user-select: text; flex-wrap: wrap; }
   .en { font-weight: bold; font-size: 17px; color: #e0e0e0; }
   .kana { color: #e0e0e0; font-size: 15px; }
@@ -312,7 +313,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.3.1</span>
+  <span id="appVersion">v2.3.2</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
@@ -6023,9 +6024,13 @@ document.addEventListener("DOMContentLoaded", () => {
       entry.appendChild(detailsDiv);
 
       detailsDiv.style.display = "none";
+      // 開いているときは上の行（英語表示なら英語）も長押しでコピーできる。文字を選んでいる間は閉じない
       jpDiv.addEventListener("click", () => {
-        detailsDiv.style.display = (detailsDiv.style.display === "flex") ? "none" : "flex";
-        if (detailsDiv.style.display === "flex") preloadAudio(item.en);
+        if (entry.classList.contains("open") && String(window.getSelection?.() || "").trim()) return;
+        const open = detailsDiv.style.display !== "flex";
+        detailsDiv.style.display = open ? "flex" : "none";
+        entry.classList.toggle("open", open);
+        if (open) preloadAudio(item.en);
       });
 
       return entry;
