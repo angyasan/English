@@ -95,12 +95,17 @@
   .edit-banner { margin-bottom: 12px; padding: 10px; border: 1px dashed #ff9800; border-radius: 8px; background: rgba(255,152,0,0.08); color: #ffb74d; font-size: 14px; line-height: 1.5; }
   .edit-banner button { margin: 6px 6px 0 0; }
   body.edit-mode #content .entry .jp { color: #ffcc80; }
+  body.edit-mode #content .entry { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  body.edit-mode #content .entry .jp { -webkit-user-select: none; user-select: none; }
+  #content .entry.drag-source { opacity: 0.25; }
+  .drag-ghost { position: fixed; left: 0; z-index: 2500; pointer-events: none; box-sizing: border-box; padding: 10px 12px; background: #2e2e2e; border: 2px solid #ff9800; border-radius: 8px; color: #ffcc80; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); opacity: 0.92; }
+  .drop-line { height: 0; border-top: 4px solid #ff9800; border-radius: 2px; margin: -11px 0 7px; box-shadow: 0 0 8px #ff9800; }
   #editOverlay label { display: block; margin-top: 8px; font-size: 13px; color: #555; }
   #editOverlay input, #editOverlay textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 6px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; }
   #editSaveBtn { width: 100%; margin-top: 12px; padding: 10px; border: none; border-radius: 8px; background: #007bff; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
   #editSaveBtn:disabled { background: #9bbbe0; }
   #editActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  #editActions button { flex: 1 1 30%; padding: 8px 4px; font-size: 14px; border-radius: 8px; border: 1px solid #bbb; background: #f7f7f7; color: #222; cursor: pointer; }
+  #editActions button { flex: 1 1 40%; padding: 8px 4px; font-size: 14px; border-radius: 8px; border: 1px solid #bbb; background: #f7f7f7; color: #222; cursor: pointer; }
   #editDeleteBtn { color: #c0392b !important; border-color: #e6b0aa !important; }
   #editTypeLabel { font-size: 12px; color: #888; }
   #editStatus { margin-top: 8px; font-size: 14px; white-space: pre-line; }
@@ -326,7 +331,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.0</span>
+  <span id="appVersion">v2.4.1</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
@@ -562,7 +567,6 @@
     <label>読み（検索用）<input id="editSearchReading" autocomplete="off" placeholder="表示用と同じなら空でOK"></label>
     <button id="editSaveBtn">保存</button>
     <div id="editActions">
-      <button id="editMoveBtn">↕ 移動</button>
       <button id="editAddBelowBtn">＋ この下に追加</button>
       <button id="editDeleteBtn">🗑 削除</button>
     </div>
@@ -6149,6 +6153,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (open) preloadAudio(item.en);
       });
 
+      if (editMode && !searchInput.value.trim()) enableDrag(entry, item, type);
       return entry;
   }
 
@@ -7122,7 +7127,6 @@ document.addEventListener("DOMContentLoaded", () => {
   let editMode = false;
   let editTarget = null;   // { item, type } 編集中の単語
   let addAfter = undefined; // 追加するとき：この単語の下（null なら一番上）。undefined なら編集
-  let moveSource = null;    // { item, type } 移動中の単語
 
   function refreshList() {
     if (searchInput.value.trim()) runSearch();
@@ -7131,7 +7135,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   editModeBtn.addEventListener("click", () => {
     editMode = !editMode;
-    moveSource = null;
     editModeBtn.classList.toggle("on", editMode);
     editModeBtn.textContent = editMode ? "✏️ 編集中" : "✏️ 編集";
     document.body.classList.toggle("edit-mode", editMode);
@@ -7150,23 +7153,132 @@ document.addEventListener("DOMContentLoaded", () => {
       b.addEventListener("click", fn);
       div.appendChild(b);
     };
-    if (moveSource) {
-      div.append(`「${moveSource.item.en}」の移動先：入れたい位置のすぐ上の単語をタップしてください（その下に入ります）。`, document.createElement("br"));
-      btn("一番上へ", () => sendMove(null));
-      btn("やめる", () => { moveSource = null; refreshList(); });
-    } else {
-      div.append(`✏️ 編集モード（${typeNames[type] || ""}）：単語をタップすると、編集・削除・移動・この下に追加ができます。`, document.createElement("br"));
-      btn("＋ 一番上に追加", () => openEditor(null, type, null));
-      btn("編集モードを終わる", () => editModeBtn.click());
-    }
+    div.append(
+      `✏️ 編集モード（${typeNames[type] || ""}）：単語をタップすると編集・削除・この下に追加。`,
+      document.createElement("br"),
+      searchInput.value.trim()
+        ? "並べ替えは、検索を消してタブの一覧でできます。"
+        : "並べ替えは、単語を長押しして持ち上げ、そのまま上下に動かして指を離します。",
+      document.createElement("br")
+    );
+    btn("＋ 一番上に追加", () => openEditor(null, type, null));
+    btn("編集モードを終わる", () => editModeBtn.click());
     return div;
   }
 
   function handleEditTap(item, type) {
-    if (!moveSource) { openEditor(item, type); return; }
-    if (moveSource.item === item) { moveSource = null; refreshList(); return; }
-    if (moveSource.type !== type) { alert("移動は同じタブの中だけでできます。"); return; }
-    sendMove(item);
+    if (Date.now() - lastDragEnd < 400) return; // 並べ替えの直後のタップは無視
+    openEditor(item, type);
+  }
+
+  // --- 並べ替え：長押しで持ち上げて、上下に動かし、指を離した位置に入れる ---
+  const DRAG_HOLD_MS = 350;
+  let lastDragEnd = 0;
+  function enableDrag(entry, item, type) {
+    let holdTimer = null, startX = 0, startY = 0, drag = null;
+
+    const pointOf = e => (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+
+    function begin(e) {
+      if (e.button > 0) return;
+      const pt = pointOf(e);
+      startX = pt.clientX; startY = pt.clientY;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => lift(pt.clientY), DRAG_HOLD_MS);
+      if (e.type === "mousedown") {
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", end, { once: true });
+      }
+    }
+
+    function lift(y) {
+      const rect = entry.getBoundingClientRect();
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.textContent = entry.querySelector(".jp").textContent;
+      // body に拡大（zoom）がかかっているので、影は html に置いて画面の座標そのままで動かす
+      const zoom = entry.offsetWidth ? rect.width / entry.offsetWidth : 1;
+      ghost.style.width = rect.width + "px";
+      ghost.style.left = rect.left + "px";
+      ghost.style.fontSize = (parseFloat(getComputedStyle(entry.querySelector(".jp")).fontSize) * zoom) + "px";
+      document.documentElement.appendChild(ghost);
+      const line = document.createElement("div");
+      line.className = "drop-line";
+      entry.classList.add("drag-source");
+      // 影は指より少し上に出す（指で隠れず、入る位置のオレンジの線も見えるように）
+      drag = { ghost, line, offset: rect.height + 14, y, target: null, raf: 0 };
+      navigator.vibrate?.(15);
+      place(y);
+      autoScroll();
+    }
+
+    // 指の位置から入る場所を決めて、オレンジの線を出す
+    function place(y) {
+      drag.y = y;
+      drag.ghost.style.top = (y - drag.offset) + "px";
+      const others = [...contentDiv.querySelectorAll(".entry")].filter(el => el !== entry);
+      let before = null;
+      for (const el of others) {
+        const r = el.getBoundingClientRect();
+        if (y < r.top + r.height / 2) { before = el; break; }
+      }
+      if (before) contentDiv.insertBefore(drag.line, before);
+      else contentDiv.appendChild(drag.line);
+      drag.target = before;
+    }
+
+    // 画面の上下の端に近づいたら自動でスクロール
+    function autoScroll() {
+      if (!drag) return;
+      const topEdge = (document.getElementById("topBar")?.getBoundingClientRect().bottom || 0) + 60;
+      const bottomEdge = window.innerHeight - 70;
+      let dy = 0;
+      if (drag.y < topEdge) dy = -Math.min(20, (topEdge - drag.y) / 3 + 4);
+      else if (drag.y > bottomEdge) dy = Math.min(20, (drag.y - bottomEdge) / 3 + 4);
+      if (dy) { window.scrollBy(0, dy); place(drag.y); }
+      drag.raf = requestAnimationFrame(autoScroll);
+    }
+
+    function move(e) {
+      const pt = pointOf(e);
+      if (!drag) {
+        // 長押しの前に指が動いたら、ふつうのスクロール
+        if (Math.abs(pt.clientX - startX) > 10 || Math.abs(pt.clientY - startY) > 10) clearTimeout(holdTimer);
+        return;
+      }
+      e.preventDefault();
+      place(pt.clientY);
+    }
+
+    function end() {
+      clearTimeout(holdTimer);
+      window.removeEventListener("mousemove", move);
+      if (!drag) return;
+      cancelAnimationFrame(drag.raf);
+      const { ghost, line, target } = drag;
+      drag = null;
+      lastDragEnd = Date.now();
+      // 線のすぐ上にある単語の下に入れる（なければ一番上）
+      let prev = line.previousElementSibling;
+      while (prev && (prev === entry || !prev.classList.contains("entry"))) prev = prev.previousElementSibling;
+      ghost.remove();
+      line.remove();
+      entry.classList.remove("drag-source");
+      const after = prev ? prev._item : null;
+      const list = originalData[type] || [];
+      const from = list.indexOf(item);
+      const want = after ? list.indexOf(after) + (list.indexOf(after) < from ? 1 : 0) : 0;
+      if (from < 0 || want === from) return;
+      sendMove(item, type, after);
+    }
+
+    entry._item = item;
+    entry.addEventListener("touchstart", begin, { passive: true });
+    entry.addEventListener("touchmove", move, { passive: false });
+    entry.addEventListener("touchend", end);
+    entry.addEventListener("touchcancel", end);
+    entry.addEventListener("mousedown", begin);
+    entry.addEventListener("contextmenu", e => e.preventDefault());
   }
 
   // item が null なら追加（after の下に）、そうでなければ編集
@@ -7260,32 +7372,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("editMoveBtn").addEventListener("click", () => {
-    moveSource = { ...editTarget };
-    closeEditor();
-    // 移動先を選べるよう、その単語のタブを開く
-    searchInput.value = "";
-    currentType = moveSource.type;
-    setActiveTab(currentType);
-    renderList(currentType);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-
   document.getElementById("editAddBelowBtn").addEventListener("click", () => {
     const { item, type } = editTarget;
     openEditor(null, type, item);
   });
 
-  async function sendMove(after) {
-    const { item, type } = moveSource;
+  async function sendMove(item, type, after) {
+    showEditToast("↕ 移動中…");
     try {
       await sendEdit({ op: "move", type, match: { jp: item.jp, en: item.en }, after: after ? { jp: after.jp, en: after.en } : null });
-      moveSource = null;
-      refreshList();
       showEditToast("↕ 移動しました。数分で単語帳に反映されます。");
     } catch (e) {
       alert(editErrorText(e));
     }
+    refreshList();
   }
 
   let editToastTimer;
