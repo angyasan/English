@@ -40,6 +40,26 @@ const JAPANESE_LABEL_TO_KEY = {
 // これを書くと、以降はまたAIの自動判定に戻る
 const AUTO_LABELS = ['自動', 'AI', 'auto'];
 
+// AI の使用量（トークン数）を数えて、最後に料金の目安を記録に出す
+// Claude Haiku 5.5 の料金：入力 $0.10 / 出力 $0.50（100万トークンあたり、プロンプト10万トークン以下）
+const PRICE_PER_MTOK = { input: 0.10, output: 0.50 };
+const YEN_PER_DOLLAR = 150; // 目安の為替レート
+const usageTotals = { calls: 0, input: 0, output: 0 };
+
+function addUsage(usage) {
+  if (!usage) return;
+  usageTotals.calls++;
+  usageTotals.input += (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
+  usageTotals.output += usage.output_tokens || 0;
+}
+
+function usageSummary() {
+  if (!usageTotals.calls) return 'AIの使用：なし';
+  const dollars = (usageTotals.input * PRICE_PER_MTOK.input + usageTotals.output * PRICE_PER_MTOK.output) / 1e6;
+  return `AIの使用：${usageTotals.calls}回 / 入力 ${usageTotals.input} トークン・出力 ${usageTotals.output} トークン` +
+    ` / 約 $${dollars.toFixed(5)}（約 ${(dollars * YEN_PER_DOLLAR).toFixed(2)} 円、1ドル${YEN_PER_DOLLAR}円で計算）`;
+}
+
 async function classifyEntry(jp, en) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -77,6 +97,7 @@ async function classifyEntry(jp, en) {
     }),
   });
   const data = await res.json();
+  addUsage(data.usage);
 
   if (!res.ok) {
     console.log(`APIエラー (status ${res.status}):`, JSON.stringify(data));
@@ -233,13 +254,14 @@ async function main() {
   fs.writeFileSync(INBOX_PATH, '', 'utf8');
 
   console.log('追加したエントリ:\n' + processed.join('\n'));
+  console.log('\n' + usageSummary());
   if (skipped.length) {
     console.log('\nスキップしたエントリ:\n' + skipped.join('\n'));
   }
 }
 
 // apply-edits.js からも読みを作るのに使う
-module.exports = { classifyEntry };
+module.exports = { classifyEntry, usageSummary };
 
 if (require.main === module) {
   main().catch(err => {

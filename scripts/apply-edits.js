@@ -132,6 +132,7 @@ async function main() {
   fs.writeFileSync(HTML_PATH, lines.join('\n'), 'utf8');
   fs.writeFileSync(EDITS_PATH, '', 'utf8');
   console.log('反映した依頼:\n' + done.join('\n'));
+  if (ops.some(op => op.op === 'add')) console.log('\n' + require('./process-inbox').usageSummary());
   if (skipped.length) console.log('\n注意:\n' + skipped.join('\n'));
 }
 
