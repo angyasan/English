@@ -91,7 +91,8 @@
   #openInfoBtn { margin-left: 8px; padding: 0; background: none; border: none; color: #007bff; cursor: pointer; vertical-align: middle; line-height: 0; }
   #openInfoBtn svg { width: 24px; height: 24px; }
   #listLangBtn, #editModeBtn { margin-left: 8px; padding: 2px 8px; font-size: 13px; vertical-align: middle; }
-  #editModeBtn.on { background: #ff9800; border-color: #ff9800; color: #000; font-weight: bold; }
+  /* 編集中も文字と幅は変えず、色だけ変える（幅が変わると折り返して下の段に落ちるため） */
+  #editModeBtn.on { background: #ff9800; border-color: #ff9800; color: #000; }
   .edit-banner { margin-bottom: 12px; padding: 10px; border: 1px dashed #ff9800; border-radius: 8px; background: rgba(255,152,0,0.08); color: #ffb74d; font-size: 14px; line-height: 1.5; }
   .edit-banner button { margin: 6px 6px 0 0; }
   body.edit-mode #content .entry .jp { color: #ffcc80; }
@@ -331,7 +332,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.1</span>
+  <span id="appVersion">v2.4.2</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
@@ -7136,7 +7137,6 @@ document.addEventListener("DOMContentLoaded", () => {
   editModeBtn.addEventListener("click", () => {
     editMode = !editMode;
     editModeBtn.classList.toggle("on", editMode);
-    editModeBtn.textContent = editMode ? "✏️ 編集中" : "✏️ 編集";
     document.body.classList.toggle("edit-mode", editMode);
     // 並び替えは元の順番で行うので、シャッフルは戻す
     if (editMode) for (const type in originalData) resetList(type);
