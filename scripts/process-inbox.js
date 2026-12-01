@@ -49,8 +49,11 @@ async function classifyEntry(jp, en) {
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 300,
+      // Claude Haiku 5.5：考える時間（thinking）は最初から入るので、短い判定向けに effort を low にし、
+      // 考えた分も max_tokens に数えられるため余裕を持たせる
+      model: 'claude-haiku-5-5',
+      max_tokens: 2048,
+      output_config: { effort: 'low' },
       system:
         '英単語帳に新しい単語を追加するための判定を行います。' +
         `以下のカテゴリのうち最も適切なものを1つ選び、` +
@@ -80,7 +83,10 @@ async function classifyEntry(jp, en) {
     return { category: null, reading: '' };
   }
 
-  const text = data.content?.[0]?.text?.trim() || '{}';
+  // 先頭に thinking のブロックが来ることがあるので、text のブロックを探して読む
+  if (data.stop_reason === 'refusal') console.log('AIが判定を断りました:', jp, '/', en);
+  const textBlock = (data.content || []).find(b => b.type === 'text');
+  const text = textBlock?.text?.trim() || '{}';
   const cleaned = text.replace(/```json|```/g, '').trim();
   try {
     const parsed = JSON.parse(cleaned);
