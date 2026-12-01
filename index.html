@@ -95,12 +95,13 @@
   #editModeBtn.on { background: #ff9800; border-color: #ff9800; color: #000; }
   .edit-banner { margin-bottom: 12px; padding: 10px; border: 1px dashed #ff9800; border-radius: 8px; background: rgba(255,152,0,0.08); color: #ffb74d; font-size: 14px; line-height: 1.5; }
   .edit-banner button { margin: 6px 6px 0 0; }
-  body.edit-mode #content .entry .jp { color: #ffcc80; }
   body.edit-mode #content .entry { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   body.edit-mode #content .entry .jp { -webkit-user-select: none; user-select: none; }
   #content .entry.drag-source { opacity: 0.25; }
   .drag-ghost { position: fixed; left: 0; z-index: 2500; pointer-events: none; box-sizing: border-box; padding: 10px 12px; background: #2e2e2e; border: 2px solid #ff9800; border-radius: 8px; color: #ffcc80; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); opacity: 0.92; }
-  .drop-line { height: 0; border-top: 4px solid #ff9800; border-radius: 2px; margin: -11px 0 7px; box-shadow: 0 0 8px #ff9800; }
+  /* 入る位置：単語とまぎれないよう、水色の太い線と「ここに入る」の札 */
+  .drop-line { position: relative; height: 0; border-top: 5px solid #29b6f6; border-radius: 3px; margin: -12px 0 7px; box-shadow: 0 0 10px #29b6f6; }
+  .drop-line::after { content: "ここに入る"; position: absolute; right: 0; top: -14px; padding: 1px 8px; border-radius: 10px; background: #29b6f6; color: #00131f; font-size: 12px; font-weight: bold; }
   #editOverlay label { display: block; margin-top: 8px; font-size: 13px; color: #555; }
   #editOverlay input, #editOverlay textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 6px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; }
   #editSaveBtn { width: 100%; margin-top: 12px; padding: 10px; border: none; border-radius: 8px; background: #007bff; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
@@ -332,7 +333,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.2</span>
+  <span id="appVersion">v2.4.3</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
