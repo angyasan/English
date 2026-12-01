@@ -100,6 +100,7 @@
   #content .entry.drag-source { opacity: 0.25; }
   .drag-ghost { position: fixed; left: 0; z-index: 2500; pointer-events: none; box-sizing: border-box; padding: 10px 12px; background: #2e2e2e; border: 2px solid #ff9800; border-radius: 8px; color: #ffcc80; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); opacity: 0.92; }
   /* 入る位置：単語とまぎれないよう、水色の太い線と「ここに入る」の札 */
+  .drag-where { margin-top: 4px; font-size: 13px; color: #29b6f6; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .drop-line { position: relative; height: 0; border-top: 5px solid #29b6f6; border-radius: 3px; margin: -12px 0 7px; box-shadow: 0 0 10px #29b6f6; }
   .drop-line::after { content: "ここに入る"; position: absolute; right: 0; top: -14px; padding: 1px 8px; border-radius: 10px; background: #29b6f6; color: #00131f; font-size: 12px; font-weight: bold; }
   #editOverlay label { display: block; margin-top: 8px; font-size: 13px; color: #555; }
@@ -333,7 +334,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.3</span>
+  <span id="appVersion">v2.4.4</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
@@ -7174,6 +7175,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // --- 並べ替え：長押しで持ち上げて、上下に動かし、指を離した位置に入れる ---
   const DRAG_HOLD_MS = 350;
+  const DRAG_FINGER_GAP = 60; // 入る位置は指より 60px 上
   let lastDragEnd = 0;
   function enableDrag(entry, item, type) {
     let holdTimer = null, startX = 0, startY = 0, drag = null;
@@ -7196,7 +7198,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const rect = entry.getBoundingClientRect();
       const ghost = document.createElement("div");
       ghost.className = "drag-ghost";
-      ghost.textContent = entry.querySelector(".jp").textContent;
+      const word = document.createElement("div");
+      word.textContent = entry.querySelector(".jp").textContent;
+      const where = document.createElement("div");
+      where.className = "drag-where";
+      ghost.append(word, where);
       // body に拡大（zoom）がかかっているので、影は html に置いて画面の座標そのままで動かす
       const zoom = entry.offsetWidth ? rect.width / entry.offsetWidth : 1;
       ghost.style.width = rect.width + "px";
@@ -7206,35 +7212,41 @@ document.addEventListener("DOMContentLoaded", () => {
       const line = document.createElement("div");
       line.className = "drop-line";
       entry.classList.add("drag-source");
-      // 影は指より少し上に出す（指で隠れず、入る位置のオレンジの線も見えるように）
-      drag = { ghost, line, offset: rect.height + 14, y, target: null, raf: 0 };
+      // 影と入る位置の線は、指よりはっきり上に出す（iPhone では指で下が隠れるため）。
+      // 入る位置は指ではなく影のすぐ下（gap ぶん上）で決める
+      drag = { ghost, where, line, gap: DRAG_FINGER_GAP, y, target: null, raf: 0 };
       navigator.vibrate?.(15);
       place(y);
       autoScroll();
     }
 
-    // 指の位置から入る場所を決めて、オレンジの線を出す
+    // 影のすぐ下の位置から入る場所を決めて、水色の線と「〇〇の下に入る」を出す
     function place(y) {
       drag.y = y;
-      drag.ghost.style.top = (y - drag.offset) + "px";
+      const point = y - drag.gap;
+      drag.ghost.style.top = (point - drag.ghost.offsetHeight - 6) + "px";
       const others = [...contentDiv.querySelectorAll(".entry")].filter(el => el !== entry);
       let before = null;
       for (const el of others) {
         const r = el.getBoundingClientRect();
-        if (y < r.top + r.height / 2) { before = el; break; }
+        if (point < r.top + r.height / 2) { before = el; break; }
       }
       if (before) contentDiv.insertBefore(drag.line, before);
       else contentDiv.appendChild(drag.line);
       drag.target = before;
+      let prev = drag.line.previousElementSibling;
+      while (prev && (prev === entry || !prev.classList.contains("entry"))) prev = prev.previousElementSibling;
+      drag.where.textContent = prev ? `↓「${prev.querySelector(".jp").textContent}」の下に入る` : "↓ 一番上に入る";
     }
 
     // 画面の上下の端に近づいたら自動でスクロール
     function autoScroll() {
       if (!drag) return;
-      const topEdge = (document.getElementById("topBar")?.getBoundingClientRect().bottom || 0) + 60;
-      const bottomEdge = window.innerHeight - 70;
+      const topEdge = (document.getElementById("topBar")?.getBoundingClientRect().bottom || 0) + 40;
+      const bottomEdge = window.innerHeight - 60;
+      const point = drag.y - drag.gap;
       let dy = 0;
-      if (drag.y < topEdge) dy = -Math.min(20, (topEdge - drag.y) / 3 + 4);
+      if (point < topEdge) dy = -Math.min(20, (topEdge - point) / 3 + 4);
       else if (drag.y > bottomEdge) dy = Math.min(20, (drag.y - bottomEdge) / 3 + 4);
       if (dy) { window.scrollBy(0, dy); place(drag.y); }
       drag.raf = requestAnimationFrame(autoScroll);
