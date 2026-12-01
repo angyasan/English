@@ -90,8 +90,21 @@
   #openAddBtn { margin-left: 10px; padding: 2px 10px; font-size: 13px; vertical-align: middle; }
   #openInfoBtn { margin-left: 8px; padding: 0; background: none; border: none; color: #007bff; cursor: pointer; vertical-align: middle; line-height: 0; }
   #openInfoBtn svg { width: 24px; height: 24px; }
-  #listLangBtn { margin-left: 8px; padding: 2px 8px; font-size: 13px; vertical-align: middle; }
-  #addOverlay, #infoOverlay {
+  #listLangBtn, #editModeBtn { margin-left: 8px; padding: 2px 8px; font-size: 13px; vertical-align: middle; }
+  #editModeBtn.on { background: #ff9800; border-color: #ff9800; color: #000; font-weight: bold; }
+  .edit-banner { margin-bottom: 12px; padding: 10px; border: 1px dashed #ff9800; border-radius: 8px; background: rgba(255,152,0,0.08); color: #ffb74d; font-size: 14px; line-height: 1.5; }
+  .edit-banner button { margin: 6px 6px 0 0; }
+  body.edit-mode #content .entry .jp { color: #ffcc80; }
+  #editOverlay label { display: block; margin-top: 8px; font-size: 13px; color: #555; }
+  #editOverlay input, #editOverlay textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 6px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; }
+  #editSaveBtn { width: 100%; margin-top: 12px; padding: 10px; border: none; border-radius: 8px; background: #007bff; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
+  #editSaveBtn:disabled { background: #9bbbe0; }
+  #editActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #editActions button { flex: 1 1 30%; padding: 8px 4px; font-size: 14px; border-radius: 8px; border: 1px solid #bbb; background: #f7f7f7; color: #222; cursor: pointer; }
+  #editDeleteBtn { color: #c0392b !important; border-color: #e6b0aa !important; }
+  #editTypeLabel { font-size: 12px; color: #888; }
+  #editStatus { margin-top: 8px; font-size: 14px; white-space: pre-line; }
+  #addOverlay, #infoOverlay, #editOverlay {
     display: none;
     position: fixed;
     top: 0; left: 0;
@@ -102,7 +115,7 @@
     align-items: flex-start;
     overflow-y: auto;
   }
-  #addBox, #infoBox {
+  #addBox, #infoBox, #editBox {
     background: #fff;
     color: #222;
     width: 92%;
@@ -117,7 +130,7 @@
   #infoBox ul { margin: 4px 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
   #infoBox .info-date { font-weight: bold; color: #c0392b; }
   #infoBox .info-q { margin: 10px 0 2px; font-size: 14px; font-weight: bold; color: #007bff; }
-  #addCloseBtn, #infoCloseBtn { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 22px; cursor: pointer; color: #666; }
+  #addCloseBtn, #infoCloseBtn, #editCloseBtn { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 22px; cursor: pointer; color: #666; }
   #addLabelBtns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   #addLabelBtns button {
     padding: 4px 9px;
@@ -313,10 +326,11 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.3.3</span>
+  <span id="appVersion">v2.4.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
+  <button id="editModeBtn" class="control-btn">✏️ 編集</button>
 </h2>
 
 <div class="tabs">
@@ -533,6 +547,26 @@
       <button id="prepAgainBtn" style="background:#007bff;">新しい問題でもう一度</button>
       <button id="prepFinishBtn" style="background:#666;">終わる</button>
     </div>
+  </div>
+</div>
+
+<!-- 単語の編集（編集モードで単語をタップ） -->
+<div id="editOverlay">
+  <div id="editBox">
+    <button id="editCloseBtn" aria-label="閉じる">✖</button>
+    <h3 id="editTitle">単語を編集</h3>
+    <div id="editTypeLabel"></div>
+    <label>日本語<textarea id="editJp" rows="2"></textarea></label>
+    <label>英語<input id="editEn" autocomplete="off" autocapitalize="off"></label>
+    <label>読み（表示用）<input id="editReading" autocomplete="off"></label>
+    <label>読み（検索用）<input id="editSearchReading" autocomplete="off" placeholder="表示用と同じなら空でOK"></label>
+    <button id="editSaveBtn">保存</button>
+    <div id="editActions">
+      <button id="editMoveBtn">↕ 移動</button>
+      <button id="editAddBelowBtn">＋ この下に追加</button>
+      <button id="editDeleteBtn">🗑 削除</button>
+    </div>
+    <div id="editStatus"></div>
   </div>
 </div>
 
@@ -5743,6 +5777,78 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
 
   // 各カテゴリの表示用リスト（シャッフルや検索で並びが変わる）
+  // --- 編集モードで送った変更（編集・削除・移動・追加）。GitHub 側に反映されるまでは端末で先に反映しておく ---
+  const PENDING_EDITS_KEY = "pendingEdits";
+  const PENDING_EDITS_DAYS = 3;
+  function loadPendingEdits() {
+    try { return JSON.parse(localStorage.getItem(PENDING_EDITS_KEY) || "[]"); } catch (e) { return []; }
+  }
+  function savePendingEdits(list) {
+    try { localStorage.setItem(PENDING_EDITS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function indexIn(type, m) {
+    return m ? (originalData[type] || []).findIndex(x => x.jp === m.jp && x.en === m.en) : -1;
+  }
+  // 編集の中身を単語に当てはめる（GitHub 側の scripts/apply-edits.js と同じ決まり）
+  function applyEditFields(item, set) {
+    const obj = { ...item };
+    for (const k of ["jp", "en", "reading", "searchReading"]) {
+      if (typeof set[k] !== "string") continue;
+      const v = set[k].trim();
+      if (k === "searchReading" && (!v || v === (set.reading ?? obj.reading))) delete obj.searchReading;
+      else if (v || k === "reading") obj[k] = v;
+    }
+    return obj;
+  }
+  // GitHub 側ですでに反映済みか
+  function editAlreadyApplied(op) {
+    if (op.op === "delete") return indexIn(op.type, op.match) < 0;
+    if (op.op === "add") return indexIn(op.type, op.item) >= 0;
+    if (op.op === "move") {
+      const i = indexIn(op.type, op.match);
+      if (i < 0) return true;
+      if (!op.after) return i === 0;
+      const r = indexIn(op.type, op.after);
+      return r < 0 || i === r + 1;
+    }
+    if (op.op === "edit") {
+      const want = applyEditFields(op.match, op.set);
+      const i = indexIn(op.type, want);
+      if (i < 0) return false;
+      const cur = originalData[op.type][i];
+      const same = (want.jp !== op.match.jp || want.en !== op.match.en) ? indexIn(op.type, op.match) < 0 : true;
+      return same && (cur.reading || "") === (want.reading || "") && (cur.searchReading || "") === (applyEditFields(cur, op.set).searchReading || "");
+    }
+    return true;
+  }
+  function applyEditLocally(op) {
+    const arr = originalData[op.type];
+    if (!arr) return;
+    if (op.op === "edit") {
+      const i = indexIn(op.type, op.match);
+      if (i >= 0) arr[i] = applyEditFields(arr[i], op.set);
+    } else if (op.op === "delete") {
+      const i = indexIn(op.type, op.match);
+      if (i >= 0) arr.splice(i, 1);
+    } else if (op.op === "move") {
+      const i = indexIn(op.type, op.match);
+      if (i < 0) return;
+      const [item] = arr.splice(i, 1);
+      const r = indexIn(op.type, op.after);
+      arr.splice(op.after && r >= 0 ? r + 1 : 0, 0, item);
+    } else if (op.op === "add") {
+      if (indexIn(op.type, op.item) >= 0) return;
+      const item = applyEditFields({ jp: "", en: "", reading: "" }, op.item);
+      const r = indexIn(op.type, op.after);
+      arr.splice(op.after && r >= 0 ? r + 1 : 0, 0, item);
+    }
+  }
+  let pendingEdits = loadPendingEdits().filter(op =>
+    Date.now() - (op.at || 0) < PENDING_EDITS_DAYS * 86400000 && !editAlreadyApplied(op)
+  );
+  pendingEdits.forEach(applyEditLocally);
+  savePendingEdits(pendingEdits);
+
   const currentList = {};
   for (const type in originalData) currentList[type] = [...originalData[type]];
 
@@ -6035,6 +6141,7 @@ document.addEventListener("DOMContentLoaded", () => {
       detailsDiv.style.display = "none";
       // 開いているときは上の行（英語表示なら英語）も長押しでコピーできる。文字を選んでいる間は閉じない
       jpDiv.addEventListener("click", () => {
+        if (editMode) { handleEditTap(item, type); return; }
         if (entry.classList.contains("open") && String(window.getSelection?.() || "").trim()) return;
         const open = detailsDiv.style.display !== "flex";
         detailsDiv.style.display = open ? "flex" : "none";
@@ -6047,6 +6154,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderList(type) {
     contentDiv.innerHTML = "";
+    if (editMode) contentDiv.appendChild(buildEditBanner(type));
     if (type === "prepositions" && prepQuizData.length) {
       const banner = document.createElement("button");
       banner.className = "prep-banner";
@@ -6943,31 +7051,43 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // inbox.txt の今の中身に追記する。まだ処理されていない内容があっても上書きしない
-  async function appendToInbox(text) {
+  // GitHub 上のファイルを読んで、makeNext で作った中身に書き換える（同時に書き換えられていたら読み直してやり直す）
+  async function updateRepoFile(api, name, makeNext) {
     const headers = { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" };
     for (let attempt = 0; attempt < 3; attempt++) {
-      const res = await fetch(`${INBOX_API}?ref=main`, { headers, cache: "no-store" });
+      const res = await fetch(`${api}?ref=main`, { headers, cache: "no-store" });
       if (res.status === 401) throw new Error("合鍵が正しくないか、期限が切れています。合鍵を作り直して保存してください。");
-      if (res.status === 403 || res.status === 404) throw new Error("合鍵に、このリポジトリへの書き込み権限がありません。");
-      if (!res.ok) throw new Error(`GitHub から inbox.txt を読めませんでした（${res.status}）`);
-      const file = await res.json();
-      const current = fromBase64(file.content || "");
+      if (res.status === 403) throw new Error("合鍵に、このリポジトリへの書き込み権限がありません。");
+      let current = "", sha;
+      if (res.ok) {
+        const file = await res.json();
+        current = fromBase64(file.content || "");
+        sha = file.sha;
+      } else if (res.status !== 404) {
+        throw new Error(`GitHub から ${name} を読めませんでした（${res.status}）`);
+      }
+      const body = { message: `${name} を更新`, content: toBase64(makeNext(current)), branch: "main" };
+      if (sha) body.sha = sha;
+      const put = await fetch(api, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (put.ok) return;
+      if (put.status === 409 || put.status === 422) continue;
+      if (put.status === 401 || put.status === 403 || put.status === 404) throw new Error("合鍵に、このリポジトリへの書き込み権限がありません。");
+      throw new Error(`${name} に書き込めませんでした（${put.status}）`);
+    }
+    throw new Error("ほかの更新と重なって書き込めませんでした。少し待ってもう一度送信してください。");
+  }
+
+  async function appendToInbox(text) {
+    await updateRepoFile(INBOX_API, "inbox.txt", current => {
       // 先に入っている内容の品詞指定を引き継がないよう、品詞名で始まっていなければ「自動」から始める
       const firstLine = text.trim().split("\n")[0].trim();
       const addition = current.trim() && !isLabel(firstLine) ? "自動\n\n" + text.trim() : text.trim();
-      const next = (current.trim() ? current.replace(/\s+$/, "") + "\n\n" : "") + addition + "\n";
-      const put = await fetch(INBOX_API, {
-        method: "PUT",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "inbox.txt を更新", content: toBase64(next), sha: file.sha, branch: "main" })
-      });
-      if (put.ok) return;
-      // 同時に書き換えられていたら、読み直してやり直す
-      if (put.status === 409 || put.status === 422) continue;
-      if (put.status === 401 || put.status === 403) throw new Error("合鍵に、このリポジトリへの書き込み権限がありません。");
-      throw new Error(`inbox.txt に書き込めませんでした（${put.status}）`);
-    }
-    throw new Error("ほかの更新と重なって書き込めませんでした。少し待ってもう一度送信してください。");
+      return (current.trim() ? current.replace(/\s+$/, "") + "\n\n" : "") + addition + "\n";
+    });
   }
 
   addSendBtn.addEventListener("click", async () => {
@@ -6988,6 +7108,200 @@ document.addEventListener("DOMContentLoaded", () => {
       updateAddSummary();
     }
   });
+
+  // --- 編集モード：単語をタップして編集・削除・移動・好きな位置に追加。変更は edits.txt に送り、GitHub 側で単語帳に反映する ---
+  const EDITS_API = "https://api.github.com/repos/angyasan/English/contents/edits.txt";
+  const editModeBtn = document.getElementById("editModeBtn");
+  const editOverlay = document.getElementById("editOverlay");
+  const editStatus = document.getElementById("editStatus");
+  const editSaveBtn = document.getElementById("editSaveBtn");
+  const editFields = {
+    jp: document.getElementById("editJp"), en: document.getElementById("editEn"),
+    reading: document.getElementById("editReading"), searchReading: document.getElementById("editSearchReading")
+  };
+  let editMode = false;
+  let editTarget = null;   // { item, type } 編集中の単語
+  let addAfter = undefined; // 追加するとき：この単語の下（null なら一番上）。undefined なら編集
+  let moveSource = null;    // { item, type } 移動中の単語
+
+  function refreshList() {
+    if (searchInput.value.trim()) runSearch();
+    else renderList(currentType);
+  }
+
+  editModeBtn.addEventListener("click", () => {
+    editMode = !editMode;
+    moveSource = null;
+    editModeBtn.classList.toggle("on", editMode);
+    editModeBtn.textContent = editMode ? "✏️ 編集中" : "✏️ 編集";
+    document.body.classList.toggle("edit-mode", editMode);
+    // 並び替えは元の順番で行うので、シャッフルは戻す
+    if (editMode) for (const type in originalData) resetList(type);
+    refreshList();
+  });
+
+  function buildEditBanner(type) {
+    const div = document.createElement("div");
+    div.className = "edit-banner";
+    const btn = (label, fn) => {
+      const b = document.createElement("button");
+      b.className = "control-btn";
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      div.appendChild(b);
+    };
+    if (moveSource) {
+      div.append(`「${moveSource.item.en}」の移動先：入れたい位置のすぐ上の単語をタップしてください（その下に入ります）。`, document.createElement("br"));
+      btn("一番上へ", () => sendMove(null));
+      btn("やめる", () => { moveSource = null; refreshList(); });
+    } else {
+      div.append(`✏️ 編集モード（${typeNames[type] || ""}）：単語をタップすると、編集・削除・移動・この下に追加ができます。`, document.createElement("br"));
+      btn("＋ 一番上に追加", () => openEditor(null, type, null));
+      btn("編集モードを終わる", () => editModeBtn.click());
+    }
+    return div;
+  }
+
+  function handleEditTap(item, type) {
+    if (!moveSource) { openEditor(item, type); return; }
+    if (moveSource.item === item) { moveSource = null; refreshList(); return; }
+    if (moveSource.type !== type) { alert("移動は同じタブの中だけでできます。"); return; }
+    sendMove(item);
+  }
+
+  // item が null なら追加（after の下に）、そうでなければ編集
+  function openEditor(item, type, after) {
+    editTarget = { item, type };
+    addAfter = item ? undefined : after;
+    document.getElementById("editTitle").textContent = item ? "単語を編集" : "単語を追加";
+    document.getElementById("editTypeLabel").textContent = item
+      ? `タブ：${typeNames[type] || type}`
+      : `タブ：${typeNames[type] || type} ／ ${after ? `「${after.en}」の下に追加` : "一番上に追加"}`;
+    for (const k in editFields) editFields[k].value = item ? (item[k] || "") : "";
+    editFields.reading.placeholder = item ? "" : "空ならAIが作ります";
+    document.getElementById("editActions").style.display = item ? "flex" : "none";
+    editSaveBtn.textContent = item ? "保存" : "追加";
+    editSaveBtn.disabled = false;
+    editStatus.textContent = "";
+    editOverlay.style.display = "flex";
+  }
+
+  function closeEditor() {
+    editOverlay.style.display = "none";
+  }
+  document.getElementById("editCloseBtn").addEventListener("click", closeEditor);
+
+  // GitHub の edits.txt に1行足す（inbox.txt と同じやり方）
+  async function sendEdit(op) {
+    if (!getToken()) throw new Error("合鍵が保存されていません。「＋追加」→「🔑 合鍵の設定」で保存してください。");
+    op.at = Date.now();
+    await updateRepoFile(EDITS_API, "edits.txt", current =>
+      (current.trim() ? current.replace(/\s+$/, "") + "\n" : "") + JSON.stringify(op) + "\n"
+    );
+    pendingEdits.push(op);
+    savePendingEdits(pendingEdits);
+    applyEditLocally(op);
+    resetList(op.type);
+  }
+
+  function editErrorText(e) {
+    return navigator.onLine === false || e instanceof TypeError
+      ? "ネットにつながっていないため送れませんでした。"
+      : "送れませんでした：" + e.message;
+  }
+
+  editSaveBtn.addEventListener("click", async () => {
+    const { item, type } = editTarget;
+    const values = {};
+    for (const k in editFields) values[k] = editFields[k].value.trim();
+    if (!values.jp || !values.en) { editStatus.style.color = "#c0392b"; editStatus.textContent = "日本語と英語は空にできません。"; return; }
+    let op;
+    if (item) {
+      if (values.jp === item.jp && values.en === item.en && values.reading === (item.reading || "") && values.searchReading === (item.searchReading || "")) {
+        closeEditor();
+        return;
+      }
+      if (values.en !== item.en && (originalData[type] || []).some(x => x !== item && x.jp === values.jp && x.en === values.en)) {
+        editStatus.style.color = "#c0392b"; editStatus.textContent = "同じ日本語・英語の単語がもうあります。"; return;
+      }
+      op = { op: "edit", type, match: { jp: item.jp, en: item.en }, set: values };
+    } else {
+      if (indexIn(type, values) >= 0) { editStatus.style.color = "#c0392b"; editStatus.textContent = "同じ日本語・英語の単語がもうあります。"; return; }
+      op = { op: "add", type, item: values, after: addAfter ? { jp: addAfter.jp, en: addAfter.en } : null };
+    }
+    editSaveBtn.disabled = true;
+    editStatus.style.color = "#333";
+    editStatus.textContent = "送信中…";
+    try {
+      await sendEdit(op);
+      closeEditor();
+      refreshList();
+      showEditToast(item ? "✅ 保存しました。数分で単語帳に反映されます。" : "✅ 追加しました。数分で単語帳に反映されます（読みが空ならAIが作ります）。");
+    } catch (e) {
+      editStatus.style.color = "#c0392b";
+      editStatus.textContent = editErrorText(e);
+      editSaveBtn.disabled = false;
+    }
+  });
+
+  document.getElementById("editDeleteBtn").addEventListener("click", async () => {
+    const { item, type } = editTarget;
+    if (!confirm(`「${item.en}（${item.jp}）」を削除しますか？`)) return;
+    editStatus.style.color = "#333";
+    editStatus.textContent = "送信中…";
+    try {
+      await sendEdit({ op: "delete", type, match: { jp: item.jp, en: item.en } });
+      closeEditor();
+      refreshList();
+      showEditToast("🗑 削除しました。数分で単語帳に反映されます。");
+    } catch (e) {
+      editStatus.style.color = "#c0392b";
+      editStatus.textContent = editErrorText(e);
+    }
+  });
+
+  document.getElementById("editMoveBtn").addEventListener("click", () => {
+    moveSource = { ...editTarget };
+    closeEditor();
+    // 移動先を選べるよう、その単語のタブを開く
+    searchInput.value = "";
+    currentType = moveSource.type;
+    setActiveTab(currentType);
+    renderList(currentType);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  document.getElementById("editAddBelowBtn").addEventListener("click", () => {
+    const { item, type } = editTarget;
+    openEditor(null, type, item);
+  });
+
+  async function sendMove(after) {
+    const { item, type } = moveSource;
+    try {
+      await sendEdit({ op: "move", type, match: { jp: item.jp, en: item.en }, after: after ? { jp: after.jp, en: after.en } : null });
+      moveSource = null;
+      refreshList();
+      showEditToast("↕ 移動しました。数分で単語帳に反映されます。");
+    } catch (e) {
+      alert(editErrorText(e));
+    }
+  }
+
+  let editToastTimer;
+  function showEditToast(text) {
+    let el = document.getElementById("editToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "editToast";
+      el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:3000;background:#333;color:#fff;padding:10px 14px;border-radius:8px;font-size:14px;max-width:90%;box-shadow:0 4px 12px rgba(0,0,0,0.5);";
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.display = "block";
+    clearTimeout(editToastTimer);
+    editToastTimer = setTimeout(() => { el.style.display = "none"; }, 3500);
+  }
 
   // --- 番外編：前置詞の穴埋めクイズ（20問ずつ。選んだらすぐ正解・不正解、最後に間違えた問題をやり直せる） ---
   const PREP_QUIZ_SIZE = 20;
