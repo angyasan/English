@@ -1,0 +1,1 @@
+{"op":"move","type":"verbs","match":{"jp":"〜になる","en":"become"},"after":{"jp":"〜である//いる","en":"be"},"at":1796158334556}
