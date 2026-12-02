@@ -334,7 +334,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.4</span>
+  <span id="appVersion">v2.4.5</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
@@ -1232,6 +1232,7 @@ document.addEventListener("DOMContentLoaded", () => {
       { "jp": "なんかごめん", "en": "I feel bad", "reading": "アイ フィール バッ", searchReading: "アイ フィール バッド" },
       { "jp": "あっ、いた！", "en": "There you are!", "reading": "ゼア ユー アー" },
       { "jp": "まって！(リアクション)", "en": "whoa!", "reading": "ウォウ", searchReading: "ウォー" },
+    { jp: "例えば、仮に〜としよう", en: "Let's say", reading: "レッツ セイ" },
 <!-- 色々いろいろiroiro -->
   ],
    verbs: [
@@ -2560,6 +2561,7 @@ document.addEventListener("DOMContentLoaded", () => {
       { "jp": "かゆくなる", "en": "itch", "reading": "イッチ" },
       { "jp": "〜を交換する、取り替える", "en": "swap", "reading": "スワーップ", "searchReading": "スワップ" },
       { "jp": "先延ばしにする", "en": "procrastinate", "reading": "プロクラスティネイト", "searchReading": "プロクラスティネート" },
+    { jp: "〜を混乱させる、〜の調子を狂わせる、〜を振り払う", en: "throw off", reading: "スロウ オーフ", searchReading: "スロー オフ" },
 <!-- 動詞どうしdousi -->
       ],
 
@@ -3648,6 +3650,9 @@ document.addEventListener("DOMContentLoaded", () => {
       { "jp": "錯覚、幻想、思い込み", "en": "illusion", "reading": "イルージョン", "searchReading": "イリュージョン" },
       { "jp": "単品で選んで注文する方式", "en": "à la carte", "reading": "アラカルト" },
       { "jp": "ちらっと見ること、ひと目", "en": "glimpse", "reading": "グリンプス" },
+    { jp: "短パン", en: "shorts", reading: "ショーツ" },
+    { jp: "利害関係、出資（分）、賭け金", en: "stake", reading: "ステイク", searchReading: "ステーク" },
+    { jp: "バッジ、名札、身分証", en: "badge", reading: "バッジ" },
 <!-- 名詞めいしmeisi -->
 ],
 
@@ -4306,6 +4311,7 @@ document.addEventListener("DOMContentLoaded", () => {
       { "jp": "オタクっぽい(特定の分野)", "en": "geeky", "reading": "ギーキー" },
       { "jp": "致命的な、死に至る", "en": "lethal", "reading": "リーサル" },
       { "jp": "感謝している、ありがたく思う", "en": "grateful", "reading": "グレイトフル" },
+    { jp: "魅力的な、そそられる", en: "tempting", reading: "テンプティン", searchReading: "テンプティング" },
 <!-- 形容詞けいようしkeiyousi -->
     ],
 
@@ -5257,6 +5263,12 @@ document.addEventListener("DOMContentLoaded", () => {
     { jp: "〜に関する本", en: "books on", reading: "ブックス アン", searchReading: "ブックス オン" },
     { jp: "〜の補償を受ける、〜の報酬を受け取る", en: "be compensated for", reading: "ビー カンペンセイディッ フォー", searchReading: "ビー コンペンセイテッド フォー" },
     { jp: "刺激的な、感動的な", en: "inspiring", reading: "インスパイアリン", searchReading: "インスパイアリング" },
+    { jp: "上がった、増えた（上がるの過去形）", en: "rose", reading: "ロウズ", searchReading: "ローズ" },
+    { jp: "独立して、単独で、自主的に", en: "independently", reading: "インディペンデンリー", searchReading: "インディペンデントリー" },
+    { jp: "〜であるにもかかわらず、たとえ〜でも", en: "even though", reading: "イーヴン ゾウ", searchReading: "イーブン ゾー" },
+    { jp: "〜にもかかわらず", en: "in spite of", reading: "イン スパイラヴ", searchReading: "イン スパイト オブ" },
+    { jp: "〜が後に続く、〜の後に…が行われる", en: "be followed by 〜", reading: "ビー ファロウド バイ", searchReading: "ビー フォロード バイ" },
+    { jp: "実用的な、実践的な、現実的な", en: "practical", reading: "プラクティカル" },
 <!-- TOEICとーいっくtoeic -->
   ],
 };
