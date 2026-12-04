@@ -334,7 +334,7 @@
   📘 単語帳
   <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.5</span>
+  <span id="appVersion">v2.4.6</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
   <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
@@ -3655,6 +3655,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { jp: "短パン", en: "shorts", reading: "ショーツ" },
     { jp: "利害関係、出資（分）、賭け金", en: "stake", reading: "ステイク", searchReading: "ステーク" },
     { jp: "バッジ、名札、身分証", en: "badge", reading: "バッジ" },
+    { jp: "食料貯蔵室、パントリー", en: "pantry", reading: "パントリー" },
 <!-- 名詞めいしmeisi -->
 ],
 
@@ -3839,6 +3840,7 @@ document.addEventListener("DOMContentLoaded", () => {
       { "jp": "〜も、さらに(フォーマル、文頭、文中)", "en": "also", "reading": "オーソウ", searchReading: "オールソー" },
       { "jp": "〜も、〜すぎる(カジュアル)", "en": "too", "reading": "トゥー" },
       { "jp": "その間に、一方で", "en": "meanwhile", "reading": "ミーン ワイル", "searchReading": "ミーンワイル" },
+    { jp: "それゆえ、したがって", en: "hence", reading: "ヘンス" },
 <!-- 副詞ふくしhukushifukusi -->
     ],
 
@@ -5271,6 +5273,30 @@ document.addEventListener("DOMContentLoaded", () => {
     { jp: "〜にもかかわらず", en: "in spite of", reading: "イン スパイラヴ", searchReading: "イン スパイト オブ" },
     { jp: "〜が後に続く、〜の後に…が行われる", en: "be followed by 〜", reading: "ビー ファロウド バイ", searchReading: "ビー フォロード バイ" },
     { jp: "実用的な、実践的な、現実的な", en: "practical", reading: "プラクティカル" },
+    { jp: "〜を作成する、〜を立案する", en: "draw up", reading: "ドラーラップ", searchReading: "ドロー アップ" },
+    { jp: "払い戻し、割戻金", en: "rebate", reading: "リーベイト", searchReading: "リベート" },
+    { jp: "利害関係者、株主", en: "stakeholder", reading: "ステイクホウルダー", searchReading: "ステークホルダー" },
+    { jp: "〜に借りがある、〜を支払う義務がある、〜のおかげである", en: "owe", reading: "オウ" },
+    { jp: "〜にメールの写しを送る、写し", en: "cc", reading: "スィースィー", searchReading: "シーシー" },
+    { jp: "〜を再開する、再開する", en: "resume", reading: "リズーム", searchReading: "レジューム" },
+    { jp: "始まる、〜を開始する", en: "commence", reading: "カメンス", searchReading: "コメンス" },
+    { jp: "野心的な、意欲的な", en: "ambitious", reading: "アンビシャス" },
+    { jp: "〜を強化する、〜を補強する", en: "reinforce", reading: "リーインフォース", searchReading: "リインフォース" },
+    { jp: "〜を掲示する、〜を設置する、〜を建てる", en: "put up", reading: "プラップ", searchReading: "プット アップ" },
+    { jp: "資金を集める、募金活動をする", en: "fundraise", reading: "ファンドレイズ" },
+    { jp: "〜に直面する、〜に面している、〜の方を向く", en: "face", reading: "フェイス", searchReading: "フェース" },
+    { jp: "（問い合わせなど）を〜に回す、〜を案内する、〜を指揮する、直接の", en: "direct", reading: "ディレクト", searchReading: "ダイレクト" },
+    { jp: "卸売業者", en: "wholesaler", reading: "ホウルセイラー", searchReading: "ホールセラー" },
+    { jp: "〜を考慮すると、〜であることを考えると", en: "given that", reading: "ギヴン ザッ", searchReading: "ギブン ザット" },
+    { jp: "感謝している、ありがたく思う", en: "grateful", reading: "グレイトフル" },
+    { jp: "〜を刺激する、〜を活性化させる", en: "stimulate", reading: "スティミュレイッ", searchReading: "スティミュレート" },
+    { jp: "使いやすい、利用しやすい", en: "user-friendly", reading: "ユーザー フレンドリー" },
+    { jp: "図、図表", en: "diagram", reading: "ダイアグラム" },
+    { jp: "その間に、一方で", en: "meanwhile", reading: "ミーンワイル", searchReading: "ミーンホワイル" },
+    { jp: "〜を保持する、〜を維持する、〜を引き留める", en: "retain", reading: "リテイン" },
+    { jp: "〜を強化する、〜を高める", en: "bolster", reading: "ボウルスター", searchReading: "ボルスター" },
+    { jp: "〜を一時停止する、〜を中断する", en: "suspend", reading: "サスペンド" },
+    { jp: "走行距離、マイレージ", en: "mileage", reading: "マイリッジ", searchReading: "マイレージ" },
 <!-- TOEICとーいっくtoeic -->
   ],
 };
