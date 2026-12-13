@@ -1,0 +1,1 @@
+{"op":"edit","type":"nouns","match":{"jp":"交流","en":"interaction"},"set":{"jp":"やり取り、関わり合い","en":"interaction","reading":"イナラクション","searchReading":"インタラクション"},"at":1797128147800}
