@@ -2,344 +2,276 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8" />
+<!-- iPhone の画面幅に合わせて表示する（これがないと、パソコン用の幅で表示して縮められ、文字が小さくなる） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#17181c" />
 <title>単語帳</title>
 <style>
-  body {
-    font-family: -apple-system, sans-serif;
-    padding: 20px;
-    max-width: 480px;
-    margin: auto;
-    zoom: 1.3;
-    background-color: #1e1e1e;  /* 暗めグレー */
-    color: #e0e0e0;             /* 文字を明るめグレー */
+  :root {
+    color-scheme: dark;
+    --bg: #17181c; --surface: #23252b; --surface2: #2e3138; --line: #363a43;
+    --ink: #eef0f3; --muted: #a3a9b5;
+    --blue: #3b8cff; --red: #e5484d; --green: #2f9e5b; --orange: #ff9800; --violet: #b69cff;
+    --gutter: max(16px, env(safe-area-inset-left, 0px));
+    --safe-top: env(safe-area-inset-top, 0px); /* 上の時計やカメラの部分 */
   }
+  * { box-sizing: border-box; }
+  html { font-family: -apple-system, "Hiragino Sans", sans-serif; touch-action: manipulation; background: var(--bg); -webkit-text-size-adjust: 100%; }
+  body {
+    font-size: 16px;
+    line-height: 1.45;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 var(--gutter) calc(96px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+    color: var(--ink);
+  }
+  body.locked { overflow: hidden; }
+  button, input, select, textarea { font: inherit; }
+  button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
+  /* 上に固定する部分：タイトル・タブ・検索 */
   #topBar {
     position: sticky;
     top: 0;
-    background: #1e1e1e;
     z-index: 1000;
-    padding-bottom: 10px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    margin: 0 calc(-1 * var(--gutter));
+    padding: calc(6px + var(--safe-top)) var(--gutter) 10px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
   }
+  #titleRow { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 16px; font-weight: normal; }
+  #homeBtn { padding: 6px 0; border: none; background: none; color: var(--ink); font-size: 19px; font-weight: bold; white-space: nowrap; }
+  #appVersion { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; color: var(--muted); }
+  #openAddBtn, #editModeBtn { min-height: 36px; padding: 0 11px; font-size: 14px; white-space: nowrap; }
+  #openInfoBtn { width: 38px; height: 38px; padding: 6px; border: none; background: none; color: var(--blue); line-height: 0; }
+  #openInfoBtn svg { width: 26px; height: 26px; }
 
-  h2 { margin-bottom: 15px; }
-  #appVersion { margin-left: 8px; font-size: 12px; font-weight: normal; color: #888; vertical-align: middle; }
-
-  /* タブ */
-  /* 品詞タブ：横スクロールせず2段で全部見せる（各段は横いっぱいに広げる） */
-  .tabs { display: flex; flex-direction: column; margin-bottom: 10px; }
-  .tab-row { display: flex; }
-  .tab-row .tab-btn { flex: 1 1 0; min-width: 0; }
+  /* 品詞タブ：横スクロールせず2段で全部見せる */
+  .tabs { display: grid; gap: 4px; margin-bottom: 8px; }
+  .tab-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
   .tab-btn {
-    padding: 8px 0;
-    cursor: pointer;
-    border: 1px solid #444;
-    background: #2a2a2a;
-    color: #e0e0e0;
-    text-align: center;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 36px;
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: clamp(12.5px, 3.7vw, 15px);
     font-weight: bold;
-    user-select: none;
-    transition: background-color 0.3s;
     white-space: nowrap;
-  }
-  .tab-btn.active { background-color: #007bff; color: #fff; }
-  #quizProgress.final-review { color: #6f42c1 !important; font-weight: bold; }
-  /* 何のクイズ中かの表示（クイズ画面の左上） */
-  #quizModeLabel {
-    display: inline-block;
-    max-width: calc(100% - 80px);
-    margin-bottom: 8px;
-    padding: 3px 10px;
-    border-radius: 12px;
-    background: var(--mode-color, #555);
-    color: #fff;
-    font-size: 13px;
-    font-weight: bold;
-  }
-  #quizModeRow { text-align: left; }
-  #autoPlayBtn, #prepAutoPlayBtn { padding: 3px 10px; border: none; border-radius: 12px; font-size: 12px; font-weight: bold; color: #fff; background: #999; cursor: pointer; vertical-align: middle; }
-  #autoPlayBtn.on, #prepAutoPlayBtn.on { background: #28a745; }
-
-  /* 番外編：前置詞クイズ */
-  .prep-banner { display: block; width: 100%; margin-bottom: 14px; padding: 10px; border: 1px dashed #ffc107; border-radius: 8px; background: rgba(255,193,7,0.08); color: #ffc107; font-size: 15px; font-weight: bold; cursor: pointer; }
-  #prepOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1500; justify-content: center; align-items: center; }
-  #prepBox { position: relative; background: #fff; color: #222; width: 90%; max-width: 400px; padding: 20px; border-radius: 8px; text-align: center; }
-  #prepBox h3 { margin: 0 0 6px; font-size: 16px; }
-  #prepCloseBtn { position: absolute; top: 8px; right: 10px; background: none; border: none; font-size: 22px; color: #666; cursor: pointer; }
-  #prepProgress { font-size: 13px; color: #555; margin-bottom: 6px; }
-  #prepAutoPlayRow { font-size: 12px; color: #666; margin-bottom: 12px; }
-  #prepJp { font-size: 15px; color: #444; margin-bottom: 10px; }
-  #prepEn { font-size: 1.3em; font-weight: bold; margin-bottom: 16px; line-height: 1.5; }
-  #prepEn .blank { display: inline-block; min-width: 3em; border-bottom: 2px solid #333; color: #28a745; }
-  #prepEn .blank.wrong { color: #dc3545; }
-  #prepChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #prepChoices button { padding: 10px 6px; font-size: 16px; border: 1px solid #bbb; border-radius: 8px; background: #f7f7f7; color: #222; cursor: pointer; }
-  #prepChoices button.correct { background: #28a745; border-color: #28a745; color: #fff; }
-  #prepChoices button.wrong { background: #dc3545; border-color: #dc3545; color: #fff; }
-  #prepNote { min-height: 22px; margin-top: 12px; font-size: 14px; color: #6f42c1; }
-  #prepNextBtn { display: none; margin-top: 10px; padding: 8px 28px; font-size: 16px; }
-  #prepExpBtn { display: none; margin: 8px auto 0; padding: 3px 12px; font-size: 13px; color: #6f42c1; border-color: #6f42c1; }
-  #prepExp { display: none; margin-top: 8px; padding: 10px 12px; background: #f6f3fb; border-radius: 8px; text-align: left; font-size: 13px; line-height: 1.6; color: #333; }
-  #prepExp div + div { margin-top: 4px; }
-  #prepResult { display: none; }
-  #prepResult p { font-size: 18px; margin: 10px 0 16px; }
-  #prepResult button { display: block; width: 100%; margin-top: 8px; padding: 10px; font-size: 15px; border: none; border-radius: 8px; color: #fff; cursor: pointer; }
-
-  /* 単語の追加画面 */
-  #openAddBtn { margin-left: 10px; padding: 2px 10px; font-size: 13px; vertical-align: middle; }
-  #openInfoBtn { margin-left: 8px; padding: 0; background: none; border: none; color: #007bff; cursor: pointer; vertical-align: middle; line-height: 0; }
-  #openInfoBtn svg { width: 24px; height: 24px; }
-  #listLangBtn, #editModeBtn { margin-left: 8px; padding: 2px 8px; font-size: 13px; vertical-align: middle; }
-  /* 編集中も文字と幅は変えず、色だけ変える（幅が変わると折り返して下の段に落ちるため） */
-  #editModeBtn.on { background: #ff9800; border-color: #ff9800; color: #000; }
-  .edit-banner { margin-bottom: 12px; padding: 10px; border: 1px dashed #ff9800; border-radius: 8px; background: rgba(255,152,0,0.08); color: #ffb74d; font-size: 14px; line-height: 1.5; }
-  .edit-banner button { margin: 6px 6px 0 0; }
-  body.edit-mode #content .entry { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-  body.edit-mode #content .entry .jp { -webkit-user-select: none; user-select: none; }
-  #content .entry.drag-source { opacity: 0.25; }
-  .drag-ghost { position: fixed; left: 0; z-index: 2500; pointer-events: none; box-sizing: border-box; padding: 10px 12px; background: #2e2e2e; border: 2px solid #ff9800; border-radius: 8px; color: #ffcc80; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); opacity: 0.92; }
-  /* 入る位置：単語とまぎれないよう、水色の太い線と「ここに入る」の札 */
-  .drag-where { margin-top: 4px; font-size: 13px; color: #29b6f6; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .drop-line { position: relative; height: 0; border-top: 5px solid #29b6f6; border-radius: 3px; margin: -12px 0 7px; box-shadow: 0 0 10px #29b6f6; }
-  .drop-line::after { content: "ここに入る"; position: absolute; right: 0; top: -14px; padding: 1px 8px; border-radius: 10px; background: #29b6f6; color: #00131f; font-size: 12px; font-weight: bold; }
-  #editOverlay label { display: block; margin-top: 8px; font-size: 13px; color: #555; }
-  #editOverlay input, #editOverlay textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 6px; font-size: 16px; border: 1px solid #bbb; border-radius: 6px; }
-  #editSaveBtn { width: 100%; margin-top: 12px; padding: 10px; border: none; border-radius: 8px; background: #007bff; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
-  #editSaveBtn:disabled { background: #9bbbe0; }
-  #editActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  #editActions button { flex: 1 1 40%; padding: 8px 4px; font-size: 14px; border-radius: 8px; border: 1px solid #bbb; background: #f7f7f7; color: #222; cursor: pointer; }
-  #editDeleteBtn { color: #c0392b !important; border-color: #e6b0aa !important; }
-  #editTypeLabel { font-size: 12px; color: #888; }
-  #editStatus { margin-top: 8px; font-size: 14px; white-space: pre-line; }
-  #addOverlay, #infoOverlay, #editOverlay {
-    display: none;
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: rgba(0,0,0,0.7);
-    z-index: 1500;
-    justify-content: center;
-    align-items: flex-start;
-    overflow-y: auto;
-  }
-  #addBox, #infoBox, #editBox {
-    background: #fff;
-    color: #222;
-    width: 92%;
-    max-width: 440px;
-    margin: 20px 0;
-    padding: 16px;
-    border-radius: 10px;
-    position: relative;
-  }
-  #addBox h3, #infoBox h3 { margin: 0 0 10px; }
-  #infoBox h4 { margin: 16px 0 6px; font-size: 15px; }
-  #infoBox ul { margin: 4px 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
-  #infoBox .info-date { font-weight: bold; color: #c0392b; }
-  #infoBox .info-q { margin: 10px 0 2px; font-size: 14px; font-weight: bold; color: #007bff; }
-  #addCloseBtn, #infoCloseBtn, #editCloseBtn { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 22px; cursor: pointer; color: #666; }
-  #addLabelBtns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  #addLabelBtns button {
-    padding: 4px 9px;
-    border-radius: 12px;
-    border: none;
-    color: #fff;
-    font-size: 13px;
-    font-weight: bold;
-    background: var(--label-color, #555);
     cursor: pointer;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  #addText { width: 100%; box-sizing: border-box; min-height: 200px; font-size: 16px; padding: 8px; border: 1px solid #bbb; border-radius: 6px; }
-  #addSummary { margin: 8px 0; font-size: 13px; color: #333; white-space: pre-line; }
-  #addSummary .warn { color: #c0392b; }
-  #addSendBtn { width: 100%; padding: 10px; border: none; border-radius: 8px; background: #007bff; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
-  #addSendBtn:disabled { background: #9bbbe0; }
-  #addStatus { margin-top: 8px; font-size: 14px; white-space: pre-line; }
-  #addTokenToggle { margin-top: 12px; background: none; border: none; color: #007bff; font-size: 13px; cursor: pointer; padding: 0; }
-  #addTokenArea { display: none; margin-top: 8px; padding: 10px; background: #f3f3f3; border-radius: 6px; font-size: 13px; }
-  #addTokenArea input { width: 100%; box-sizing: border-box; padding: 6px; font-size: 14px; margin: 6px 0; }
-  #hintRow { min-height: 30px; margin-bottom: 6px; display: flex; justify-content: center; align-items: center; }
-  #hintBtn { padding: 3px 12px; font-size: 13px; color: #6f42c1; border-color: #6f42c1; }
-  #hintText {
-    display: none;
-    padding: 3px 12px;
-    border-radius: 12px;
-    background: var(--hint-color, #555);
-    color: #fff;
-    font-size: 14px;
-    font-weight: bold;
-  }
+  .tab-btn.active { background: var(--blue); color: #fff; }
 
-  /* ボタン */
-  .control-buttons { display: flex; gap: 8px; margin-bottom: 15px; user-select: none; }
-  .control-btn {
-    cursor: pointer;
-    background-color: transparent;
-    border: 1px solid #00bfff;
-    color: #00bfff;
-    padding: 6px 12px;
-    border-radius: 4px;
-    font-size: 14px;
-    transition: background-color 0.2s;
+  /* 検索 */
+  #searchRow { display: flex; gap: 8px; }
+  #searchInput { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 16px; -webkit-appearance: none; appearance: none; }
+  #searchInput::placeholder { color: var(--muted); }
+  #globalSearchBtn { white-space: nowrap; font-size: 13px; padding: 0 10px; }
+  #globalSearchBtn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+  /* ふつうのボタン */
+  .control-btn { min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; }
+  .control-btn:active { background: var(--surface2); }
+  #editModeBtn.on { background: var(--orange); border-color: var(--orange); color: #000; }
+
+  /* 親指が届く下のバー */
+  #bottomBar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 990;
+    padding: 8px var(--gutter) calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+    border-top: 1px solid var(--line);
   }
-  .control-btn:hover { background-color: #ddd; }
+  #controls { display: flex; gap: 6px; max-width: 608px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+  #controls button { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 4px 2px; font-size: 12.5px; line-height: 1.25; border-radius: 12px; }
+  #controls .jump { flex: 0 0 46px; font-size: 20px; }
+  #controls #openQuizBtn { flex: 1.5 1 0; background: var(--blue); border-color: var(--blue); color: #fff; font-size: 17px; font-weight: bold; }
+  #controls #shuffleBtn, #controls #resetBtn { flex: 1.15 1 0; }
+  #controls #resumeQuizBtn { flex: 1.15 1 0; background: var(--orange); border-color: var(--orange); color: #1c1200; font-size: 13px; font-weight: bold; }
 
   /* 単語リスト */
-  .entry { margin-bottom: 18px; border-bottom: 1px solid #eee; padding-bottom: 10px; cursor: pointer; user-select: none; }
-  .jp { font-size: 18px; color: #e0e0e0; white-space: pre-line; }
-  .entry.open .jp { user-select: text; -webkit-user-select: text; }
-  .details { margin-top: 6px; color: #e0e0e0; font-size: 16px; display: flex; gap: 12px; align-items: center; user-select: text; flex-wrap: wrap; }
-  .en { font-weight: bold; font-size: 17px; color: #e0e0e0; }
-  .kana { color: #e0e0e0; font-size: 15px; }
-  .play-btn {
-    margin-left: auto;
-    cursor: pointer;
-    border: none;
-    background: transparent;
-    font-size: 20px;
-    user-select: none;
-    color: #00bfff;
-    transition: color 0.2s;
-  }
-  .play-btn:hover { color: #0056b3; }
+  #content { padding-top: 4px; }
+  .entry { border-bottom: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+  .jp { padding: 14px 0; font-size: 18px; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; cursor: pointer; }
+  .entry.open .jp { padding-bottom: 6px; user-select: text; -webkit-user-select: text; }
+  .entry.weak .jp::after { content: "苦手"; display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 9px; background: rgba(229,72,77,0.2); color: #ff8b8e; font-size: 11px; line-height: 18px; vertical-align: 2px; }
+  .details { padding-bottom: 12px; user-select: text; -webkit-user-select: text; }
+  .en { font-weight: bold; font-size: 20px; overflow-wrap: anywhere; }
+  .kana { margin-left: 10px; color: var(--muted); font-size: 15px; }
+  .detail-btns { display: flex; gap: 8px; margin-top: 8px; user-select: none; -webkit-user-select: none; }
+  .detail-btns button { min-height: 42px; flex: 1 1 0; }
+  .play-btn { border: 1px solid var(--blue); border-radius: 10px; background: rgba(59,140,255,0.14); color: #8dbcff; font-size: 15px; font-weight: bold; }
+  .star-btn.on { border-color: var(--red); color: #ff8b8e; }
 
-  /* クイズ */
-  #quizOverlay {
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: rgba(0,0,0,0.6);
-    display: none;
-    justify-content: center;
-    align-items: center;
-    z-index: 999;
+  .search-group-header { display: flex; align-items: center; gap: 8px; margin: 18px 0 4px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--cat-color) 32%, var(--bg)); color: #fff; font-weight: bold; font-size: 16px; }
+  .search-group-count { font-size: 13px; font-weight: normal; color: #ddd; }
+  .search-empty { color: var(--muted); padding: 32px 0; text-align: center; }
+  .weak-banner, .prep-banner, .edit-banner { margin: 10px 0 6px; padding: 12px; border-radius: 10px; font-size: 14px; line-height: 1.55; }
+  .weak-banner { display: flex; align-items: center; gap: 10px; background: rgba(229,72,77,0.14); color: #ffb3b5; }
+  .weak-banner span { flex: 1; }
+  .prep-banner { display: block; width: 100%; border: 1px solid #ffc107; background: rgba(255,193,7,0.1); color: #ffc107; font-size: 15px; font-weight: bold; }
+
+  /* 編集モード */
+  .edit-banner { border: 1px solid var(--orange); background: rgba(255,152,0,0.1); color: #ffc270; }
+  .edit-banner button { margin: 8px 6px 0 0; }
+  body.edit-mode #content .entry, body.edit-mode #content .entry .jp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #content .entry.drag-source { opacity: 0.25; }
+  .drag-ghost { position: fixed; left: 0; z-index: 2500; pointer-events: none; padding: 10px 12px; background: var(--surface2); border: 2px solid var(--orange); border-radius: 10px; color: #ffcc80; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); opacity: 0.94; }
+  /* 入る位置：単語とまぎれないよう、水色の太い線と「ここに入る」の札 */
+  .drag-where { margin-top: 4px; font-size: 13px; color: #29b6f6; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drop-line { position: relative; height: 0; border-top: 5px solid #29b6f6; border-radius: 3px; margin: -3px 0 -2px; box-shadow: 0 0 10px #29b6f6; }
+  .drop-line::after { content: "ここに入る"; position: absolute; right: 0; top: -14px; padding: 1px 8px; border-radius: 10px; background: #29b6f6; color: #00131f; font-size: 12px; font-weight: bold; }
+
+  /* 画面にかぶせて出すもの（追加・設定・編集・クイズの設定・前置詞クイズ） */
+  #addOverlay, #infoOverlay, #editOverlay, #quizSheet, #prepOverlay {
+    display: none; position: fixed; inset: 0; z-index: 1500;
+    justify-content: center; align-items: flex-start;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: calc(12px + var(--safe-top)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: rgba(0,0,0,0.7);
   }
-  #quizContainer {
-    position: relative; /* 絶対配置の基準にする */
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
-    width: 90%;
-    max-width: 400px;
-    text-align: center;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-  }
-  /* 例文ボタンは「前へ」の上の段に置く（重ならないように） */
-  #quizExampleSlot { text-align: left; margin-top: 12px; }
-  #quizExampleSlot.reserved { min-height: 34px; }
-  #quizExampleBtn { margin-left: 0 !important; }
-  #tempQuitBtn {
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    background: #ff9800;
-    color: white;
-    font-weight: bold;
-    border: none;
-    box-shadow: 0 0 8px rgba(255,152,0,0.8);
-  }
-  #jpText { font-size: 1.5em; font-weight: bold; margin-bottom: 10px; color: #000; }
-  #quizAnswerRow { min-height: 56px; margin-bottom: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  #enText, #kanaText { display: none; text-align: center; }
-  #enText { font-size: 1.2em; color: #444; cursor: pointer; margin-bottom: 2px; }
-  #kanaText { font-size: 1em; color: #666; margin-top: 2px; }
-  #showAnswerBtn, #nextBtn { height: 36px; line-height: 36px; min-width: 80px; vertical-align: middle; display: inline-block; margin-right: 8px; cursor: pointer; }
+  #addBox, #infoBox, #editBox, #quizSheetBox, #prepBox { position: relative; width: 100%; max-width: 480px; padding: 16px; border-radius: 16px; background: var(--surface); color: var(--ink); }
+  #addBox h3, #infoBox h3, #editBox h3, #quizSheetBox h3, #prepBox h3 { margin: 0 44px 12px 0; font-size: 18px; }
+  #addCloseBtn, #infoCloseBtn, #editCloseBtn, #quizSheetClose, #prepCloseBtn { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: none; background: none; font-size: 20px; color: var(--muted); }
+  .big-btn { display: block; width: 100%; min-height: 52px; padding: 10px; border: none; border-radius: 12px; background: var(--blue); color: #fff; font-size: 17px; font-weight: bold; }
+  .big-btn:disabled { opacity: 0.4; }
+
+  /* クイズの設定（下から出す） */
+  #quizSheet { align-items: flex-end; padding: 0; }
+  #quizSheetBox { max-width: 640px; padding: 16px var(--gutter) calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0; }
+  #quizSheetBox .row-label { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .seg button { min-height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); color: var(--ink); font-size: 15px; line-height: 1.25; }
+  .seg button small { display: block; font-size: 12px; color: var(--muted); }
+  .seg button.on { border-color: var(--blue); background: rgba(59,140,255,0.22); font-weight: bold; }
+  .seg button.on small { color: #b9d5ff; font-weight: normal; }
+  .seg button:disabled { opacity: 0.4; }
+  #quizSheetBox > .big-btn { margin-top: 18px; }
+  .saved-quiz { display: flex; gap: 6px; margin-bottom: 8px; }
+  .saved-quiz .go { flex: 1; min-height: 52px; padding: 6px 14px; border: none; border-radius: 12px; background: var(--orange); color: #1c1200; font-weight: bold; text-align: left; line-height: 1.3; }
+  .saved-quiz .go small { display: block; font-weight: normal; }
+  .saved-quiz .del { width: 52px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font-size: 13px; }
+
+  /* クイズ画面：全画面にして、ボタンは親指が届く下にまとめる */
+  #quizOverlay { display: none; position: fixed; inset: 0; z-index: 1100; justify-content: center; background: var(--bg); }
+  #quizContainer { display: flex; flex-direction: column; width: 100%; max-width: 640px; height: 100%; padding: calc(8px + var(--safe-top)) var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+  #quizTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #quizTop button { flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 14px; }
+  #tempQuitBtn { color: #ffb74d; }
+  #quitQuizBtn { color: var(--muted); }
+  #quizModeLabel { min-width: 0; padding: 4px 12px; border-radius: 12px; background: var(--mode-color, #555); color: #fff; font-size: 13px; font-weight: bold; }
+  #quizBar { flex: none; height: 6px; margin: 10px 0 8px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+  #quizBar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--blue); transition: width 0.2s; }
+  #quizMeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+  #quizProgress { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #quizProgress.final-review { color: var(--violet); font-weight: bold; }
+  #batchSizeSelect { height: 36px; padding: 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 16px; }
+  #batchSizeSelect:disabled { opacity: 0.55; }
+  #autoPlayBtn, #prepAutoPlayBtn { min-height: 34px; min-width: 52px; padding: 0 12px; border: none; border-radius: 17px; font-size: 13px; font-weight: bold; color: #fff; background: #5a5f6b; }
+  #autoPlayBtn.on, #prepAutoPlayBtn.on { background: var(--green); }
+  #quizCard { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 12px 0; }
+  #quizCard::before, #quizCard::after { content: ""; flex: 1; }
+  #jpText { font-size: clamp(26px, 7.6vw, 36px); font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+  #hintRow { min-height: 44px; margin-top: 10px; display: flex; justify-content: center; align-items: center; }
+  #hintBtn { color: var(--violet); }
+  #hintText { display: none; padding: 5px 14px; border-radius: 14px; background: var(--hint-color, #555); color: #fff; font-size: 14px; font-weight: bold; }
+  /* 答えの場所は最初から取っておき、出たときに問題の位置がずれないようにする */
+  #quizAnswerRow { min-height: 132px; margin-top: 14px; }
+  #enText { display: none; font-size: clamp(22px, 6.4vw, 30px); color: #9fc6ff; overflow-wrap: anywhere; cursor: pointer; }
+  #kanaText { display: none; margin-top: 4px; font-size: 16px; color: var(--muted); }
+  #replayBtn { display: none; margin: 12px auto 0; min-height: 40px; padding: 0 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); font-size: 14px; }
+  #quizSub { flex: none; display: flex; justify-content: space-between; min-height: 40px; margin-bottom: 8px; }
+  #prevBtn { min-width: 72px; border: none; background: none; color: var(--muted); font-size: 15px; text-align: left; padding: 0 8px 0 0; }
+  #quizButtons { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  #quizButtons button { min-height: 62px; border: none; border-radius: 14px; color: #fff; font-size: 17px; font-weight: bold; }
+  #showAnswerBtn { grid-column: 1 / -1; background: var(--blue); }
+  #wrongBtn { background: var(--red); }
+  #nextBtn { background: var(--green); }
+
+  /* 番外編：前置詞クイズ */
+  #prepBox { text-align: center; }
+  #prepBox h3 { margin: 0 44px 8px; font-size: 16px; }
+  #prepProgress, #prepAutoPlayRow { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  #prepJp { font-size: 16px; color: var(--muted); margin: 14px 0 8px; }
+  #prepEn { font-size: 22px; font-weight: bold; margin-bottom: 18px; line-height: 1.5; }
+  #prepEn .blank { display: inline-block; min-width: 3em; border-bottom: 2px solid var(--muted); color: #6fd99a; }
+  #prepEn .blank.wrong { color: #ff8b8e; }
+  #prepChoices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #prepChoices button { min-height: 54px; padding: 6px; font-size: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); color: var(--ink); }
+  #prepChoices button.correct { background: var(--green); border-color: var(--green); color: #fff; }
+  #prepChoices button.wrong { background: var(--red); border-color: var(--red); color: #fff; }
+  #prepNote { min-height: 24px; margin-top: 12px; font-size: 15px; color: var(--violet); }
+  #prepExpBtn { display: none; margin: 8px auto 0; color: var(--violet); }
+  #prepExp { display: none; margin-top: 8px; padding: 10px 12px; background: var(--bg); border-radius: 10px; text-align: left; font-size: 14px; line-height: 1.65; }
+  #prepExp div + div { margin-top: 4px; }
+  #prepNextBtn { display: none; width: 100%; min-height: 52px; margin-top: 12px; border: none; background: var(--blue); color: #fff; font-size: 17px; font-weight: bold; }
+  #prepResult { display: none; }
+  #prepResult p { font-size: 20px; margin: 14px 0 18px; }
+  #prepResult button { display: block; width: 100%; min-height: 50px; margin-top: 10px; font-size: 16px; border: none; border-radius: 12px; color: #fff; }
+
+  /* 単語の追加・編集・設定の中身 */
+  #addLabelBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  #addLabelBtns button { min-height: 34px; padding: 0 12px; border-radius: 17px; border: none; color: #fff; font-size: 14px; font-weight: bold; background: var(--label-color, #555); }
+  #addText { width: 100%; min-height: 200px; font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+  #addSummary { margin: 8px 0; font-size: 14px; color: var(--muted); white-space: pre-line; }
+  #addSummary .warn { color: #ff9c9e; }
+  #addStatus, #editStatus { margin-top: 8px; font-size: 14px; white-space: pre-line; }
+  #addTokenToggle { margin-top: 12px; padding: 8px 0; background: none; border: none; color: #8dbcff; font-size: 14px; text-align: left; }
+  #addTokenArea { display: none; padding: 12px; background: var(--bg); border-radius: 10px; font-size: 14px; }
+  #addTokenArea input { width: 100%; height: 42px; padding: 0 10px; font-size: 16px; margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+  #infoBox h4 { margin: 22px 0 6px; font-size: 16px; }
+  #infoBox ul { margin: 4px 0; padding-left: 20px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+  #infoBox .info-date { font-weight: bold; color: #ff9c9e; }
+  #infoBox .info-q { margin: 10px 0 2px; font-size: 14px; font-weight: bold; color: #8dbcff; }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .setting small { display: block; color: var(--muted); font-size: 12.5px; }
+  .setting .control-btn { flex: none; min-height: 42px; background: var(--surface2); }
+  #offlineStatus { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  #editOverlay label { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  #editOverlay input, #editOverlay textarea { display: block; width: 100%; margin-top: 3px; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+  #editSaveBtn { margin-top: 16px; }
+  #editActions { display: flex; gap: 8px; margin-top: 10px; }
+  #editActions button { flex: 1; min-height: 46px; font-size: 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); }
+  #editActions #editDeleteBtn { color: #ff8b8e; }
+  #editTypeLabel { font-size: 13px; color: var(--muted); }
 
   /* 復習タイムなどのお知らせ画面 */
-  .notice-overlay {
-    display: none;
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: rgba(0,0,0,0.8);
-    z-index: 2000;
-    justify-content: center;
-    align-items: center;
-  }
-  .notice-box { background: white; padding: 30px; border-radius: 15px; text-align: center; width: 80%; max-width: 300px; }
-  .notice-icon { font-size: 40px; margin-bottom: 10px; }
-  .notice-box h2 { color: #333; margin-top: 0; }
-  .notice-box p { color: #666; }
-  .notice-btn { color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; }
+  .notice-overlay { display: none; position: fixed; inset: 0; z-index: 2000; padding: 16px; justify-content: center; align-items: center; background: rgba(0,0,0,0.8); }
+  .notice-box { width: 100%; max-width: 330px; padding: 26px 22px 22px; border-radius: 18px; background: var(--surface); text-align: center; }
+  .notice-icon { font-size: 40px; line-height: 1.2; }
+  .notice-box h2 { margin: 6px 0; font-size: 21px; }
+  .notice-box p { margin: 6px 0 18px; color: var(--muted); white-space: pre-line; }
+  .notice-btn { width: 100%; min-height: 52px; border: none; border-radius: 12px; color: #fff; font-size: 17px; font-weight: bold; }
 
-  /* 左端初期化ゾーン */
-  #leftResetZone {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100px;
-    height: 100%;
-    background: rgba(200,200,200,0.2); /* 明るいグレーで少し透過 */
-    z-index: 998;
-  }
-
-  /* 例文モーダル */
-  #exampleModal {
-    user-select: none;           /* 背景は選択禁止 */
-    -webkit-user-select: none;
-    -ms-user-select: none;
-    -moz-user-select: none;
-    touch-action: manipulation;  /* 長押しでコピー出ないように */
-  }
-  #exampleText {
-    padding: 16px;
-    overflow-y: auto;
-    flex: 1;
-    font-size: 16px;
-    user-select: text !important;
-    -webkit-user-select: text !important;
-    -ms-user-select: text !important;
-    -moz-user-select: text !important;
-    color: #000000;
-  }
-  .hidden-en {
-    color: transparent;         /* 文字を透明に */
-    background-color: #333;     /* 背景を黒っぽく */
-    border-radius: 3px;
-    padding: 2px 4px;
-    cursor: pointer;
-    user-select: none;
-    transition: color 0.3s ease;
-  }
-
-  /* 全体検索 */
-  #searchRow { display: flex; gap: 8px; align-items: stretch; margin-bottom: 12px; }
-  #searchInput { flex: 1; min-width: 0; padding: 8px; border-radius: 4px; border: 1px solid #ccc; font-size: 16px; }
-  #globalSearchBtn { white-space: nowrap; }
-  #globalSearchBtn.active { background-color: #007bff; color: #fff; border-color: #007bff; }
-  .search-group-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 22px 0 10px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    border-left: 6px solid var(--cat-color);
-    background: color-mix(in srgb, var(--cat-color) 22%, #1e1e1e);
-    color: #fff;
-    font-weight: bold;
-    font-size: 18px;
-  }
-  .search-group-header:first-child { margin-top: 0; }
-  .search-group-count { font-size: 14px; font-weight: normal; color: #ddd; }
-  .search-empty { color: #aaa; padding: 20px 0; text-align: center; }
+  /* 例文（外の辞書サイトを出すので、ここだけ白い画面） */
+  #exampleModal { display: none; position: fixed; inset: 0; z-index: 1400; justify-content: center; align-items: center; background: rgba(0,0,0,0.7); user-select: none; -webkit-user-select: none; touch-action: manipulation; color-scheme: light; }
+  #exampleFrame { display: flex; flex-direction: column; width: calc(100% - 24px); max-width: 800px; height: 82%; border-radius: 14px; overflow: hidden; background: #fff; }
+  #exampleHead { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 0 16px; background: #1f6fe0; color: #fff; font-weight: bold; }
+  #closeExampleBtn { width: 48px; height: 48px; background: none; border: none; color: #fff; font-size: 22px; }
+  #exampleText { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; font-size: 17px; color: #111; user-select: text; -webkit-user-select: text; }
+  #exampleText p { margin: 0 0 4px; }
+  #exampleText .ex-en { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 18px; }
+  #exampleText .ex-en span { flex: 1; padding: 4px; border-radius: 4px; }
+  #exampleText .ex-en button { min-width: 46px; min-height: 40px; border: 1px solid #bbb; border-radius: 10px; background: #f4f5f7; }
+  .hidden-en { color: transparent; background-color: #333; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 
 <div id="topBar">
 
-<h2>
-  📘 単語帳
-  <button id="scrollBottomBtn" style="margin-left:10px; font-size:24px; cursor:pointer; background:none; border:none; color:#007bff;">↓</button>
+<div id="titleRow">
+  <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v2.4.6</span>
+  <span id="appVersion">v3.0.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
-  <button id="openInfoBtn" aria-label="覚えておくこと"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
-  <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
-</h2>
+  <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
+</div>
 
 <div class="tabs">
   <div class="tab-row">
@@ -361,33 +293,55 @@
 </div>
 
 <div id="searchRow">
-  <input type="text" id="searchInput" placeholder="検索（日本語・英語・カタカナ）">
+  <input type="search" id="searchInput" placeholder="検索（日本語・英語・カナ）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   <button id="globalSearchBtn" class="control-btn active" title="全品詞をまとめて検索するか切り替え">全体検索</button>
-</div>
-
-<div id="controls" class="control-buttons">
-  <button class="control-btn" id="shuffleBtn">シャッフル</button>
-  <button class="control-btn" id="resetBtn">元に戻す</button>
-  <button id="startQuizBtn" class="control-btn">J→Eクイズ</button>
-  <button id="startQuizEnToJBtn" class="control-btn">E→Jクイズ</button>
-  <button id="startAllQuizBtn" class="control-btn">全体クイズ</button>
-  <button id="voiceToggleBtn" class="control-btn">AI音声</button>
-  <button id="resumeQuizBtn" class="control-btn" style="display:none; margin-left:8px;">続きから再開</button>
 </div>
 
 </div>
 
 <div id="content"></div>
 
-<!-- クイズモーダル -->
+<!-- 親指が届く下のバー -->
+<div id="bottomBar">
+  <div id="controls">
+    <button id="scrollTopBtn" class="control-btn jump" aria-label="一番上へ">↑</button>
+    <button id="scrollBottomBtn" class="control-btn jump" aria-label="一番下へ">↓</button>
+    <button id="listLangBtn" class="control-btn" title="一覧で先に見せる言語を切り替え"></button>
+    <button id="shuffleBtn" class="control-btn">シャッフル</button>
+    <button id="resetBtn" class="control-btn" style="display:none;">元の順に<br>戻す</button>
+    <button id="resumeQuizBtn" style="display:none;" class="control-btn">続きから<br>再開</button>
+    <button id="openQuizBtn" class="control-btn">クイズ</button>
+  </div>
+</div>
+
+<!-- クイズの設定 -->
+<div id="quizSheet">
+  <div id="quizSheetBox">
+    <button id="quizSheetClose" aria-label="閉じる">✕</button>
+    <h3>クイズ</h3>
+    <div id="savedQuizList"></div>
+    <div class="row-label">出題する単語</div>
+    <div class="seg" id="scopeSeg"></div>
+    <div class="row-label">問題 → 答え</div>
+    <div class="seg" id="dirSeg"></div>
+    <div class="row-label">問題の数</div>
+    <div class="seg" id="countSeg"></div>
+    <button id="startQuizBtn" class="big-btn">はじめる</button>
+  </div>
+</div>
+
+<!-- クイズ画面 -->
 <div id="quizOverlay">
   <div id="quizContainer">
-    <div id="quizModeRow"><span id="quizModeLabel"></span></div>
-    <div id="quizProgress" style="margin-bottom: 10px; font-size: 14px; color: #555;"></div>
-
-    <div style="margin-bottom: 15px; text-align: center;">
-      <span style="font-size: 12px; color: #666;">復習の間隔:</span>
-      <select id="batchSizeSelect" disabled style="padding: 4px; border-radius: 4px; border: 1px solid #ccc; font-size: 14px; cursor: pointer; background: #eee; color: #333;">
+    <div id="quizTop">
+      <button id="tempQuitBtn">一時離脱</button>
+      <span id="quizModeLabel"></span>
+      <button id="quitQuizBtn">やめる</button>
+    </div>
+    <div id="quizBar"><i></i></div>
+    <div id="quizMeta">
+      <div id="quizProgress"></div>
+      <label>復習 <select id="batchSizeSelect" disabled>
         <option value="5">5問おき</option>
         <option value="10" selected>10問おき</option>
         <option value="20">20問おき</option>
@@ -395,40 +349,34 @@
         <option value="40">40問おき</option>
         <option value="50">50問おき</option>
         <option value="100">100問おき</option>
-      </select>
-      <span style="font-size: 12px; color: #666; margin-left: 10px;">🔊自動再生:</span>
-      <button id="autoPlayBtn"></button>
+      </select></label>
+      <label>🔊自動 <button id="autoPlayBtn"></button></label>
     </div>
 
-    <div id="jpText"></div>
-
-    <!-- 全体クイズのヒント：押すと品詞（どのタブの単語か）を表示 -->
-    <div id="hintRow">
-      <button id="hintBtn" class="control-btn">💡 ヒント</button>
-      <span id="hintText"></span>
-    </div>
-
-    <div id="quizAnswerRow">
-      <div id="enText"></div>
-      <div id="kanaText"></div>
-    </div>
-
-    <button id="quitQuizBtn" style="position: absolute; top: 10px; right: 10px; padding: 4px 8px; font-size: 12px; background: #666; color: white; border: none; border-radius: 4px; z-index: 10;">やめる</button>
-
-    <div id="quizExampleSlot"></div>
-
-    <div style="display: flex; align-items: center; justify-content: center; margin-top: 8px; position: relative; width: 100%; min-height: 40px;">
-      <div style="display: flex; gap: 8px; position: absolute; left: 0;">
-        <button id="prevBtn" style="display:none;">前へ</button>
-        <button id="wrongBtn" style="display:none; background:#dc3545; color:white;">不正解だった</button>
+    <!-- 答えが隠れている間は、ここをタップしても答えが出る -->
+    <div id="quizCard">
+      <div id="jpText"></div>
+      <!-- 全体クイズ・苦手クイズのヒント：押すと品詞（どのタブの単語か）を表示 -->
+      <div id="hintRow">
+        <button id="hintBtn" class="control-btn">💡 ヒント</button>
+        <span id="hintText"></span>
       </div>
-      <div style="display: flex; gap: 8px;">
-        <button id="showAnswerBtn">答えを見る</button>
-        <button id="nextBtn" style="display:none;">次へ</button>
+      <div id="quizAnswerRow">
+        <div id="enText"></div>
+        <div id="kanaText"></div>
+        <button id="replayBtn">🔊 もう一度聞く</button>
       </div>
     </div>
 
-    <button id="tempQuitBtn" class="control-btn">一時離脱</button>
+    <div id="quizSub">
+      <button id="prevBtn">‹ 前へ</button>
+      <div id="quizExampleSlot"></div>
+    </div>
+    <div id="quizButtons">
+      <button id="showAnswerBtn">答えを見る</button>
+      <button id="wrongBtn" style="display:none;">不正解だった</button>
+      <button id="nextBtn" style="display:none;">正解・次へ</button>
+    </div>
   </div>
 </div>
 
@@ -480,15 +428,15 @@
     <div id="addLabelBtns"></div>
     <textarea id="addText" placeholder="動詞&#10;走る&#10;run&#10;&#10;名詞&#10;りんご&#10;apple"></textarea>
     <div id="addSummary"></div>
-    <button id="addSendBtn">送信</button>
+    <button id="addSendBtn" class="big-btn">送信</button>
     <div id="addStatus"></div>
     <button id="addTokenToggle">🔑 合鍵（GitHubのアクセストークン）の設定</button>
     <div id="addTokenArea">
       <div id="addTokenState"></div>
       <input id="addTokenInput" type="password" placeholder="github_pat_…" autocomplete="off">
-      <button id="addTokenSave" class="control-btn" style="color:#007bff;">保存</button>
-      <button id="addTokenDelete" class="control-btn" style="color:#c0392b; border-color:#c0392b;">削除</button>
-      <div style="margin-top:6px; color:#666;">合鍵はこの端末のブラウザの中にだけ保存されます。</div>
+      <button id="addTokenSave" class="control-btn">保存</button>
+      <button id="addTokenDelete" class="control-btn">削除</button>
+      <div style="margin-top:8px;">合鍵はこの端末のブラウザの中にだけ保存されます。</div>
     </div>
   </div>
 </div>
@@ -497,7 +445,9 @@
 <div id="infoOverlay">
   <div id="infoBox">
     <button id="infoCloseBtn" aria-label="閉じる">✖</button>
-    <h3>覚えておくこと</h3>
+    <h3>設定とメモ</h3>
+    <div class="setting"><span>発音の声<small>AI音声：全部の単語が鳴る ／ 辞書音声：人の録音を優先</small></span><button id="voiceToggleBtn" class="control-btn">AI音声</button></div>
+    <div class="setting"><span>苦手な単語<small>クイズで間違えた単語が、自動で入ります</small></span><button id="weakListBtn" class="control-btn">一覧を見る</button></div>
 
     <h4>🔑 合鍵（GitHubのアクセストークン）</h4>
     <ul>
@@ -514,8 +464,8 @@
       <li>ネットがないときは「＋追加」の送信はできません（書きかけは残ります）。辞書音声は使えないので、AI音声で鳴ります。</li>
       <li>Safari で長いあいだ（7日以上）開かないと、保存した分が消されることがあります。そのときはネットにつながった状態で開き直し、ボタンでもう一度保存してください。</li>
     </ul>
-    <button id="offlineDlBtn" class="control-btn" style="color:#007bff;">🔊 音声をまとめて保存</button>
-    <div id="offlineStatus" style="font-size:13px; color:#555; margin-top:6px;"></div>
+    <button id="offlineDlBtn" class="control-btn">🔊 音声をまとめて保存</button>
+    <div id="offlineStatus"></div>
 
     <h4>🔊 Google の音声（AI音声）の無料枠</h4>
     <ul>
@@ -568,7 +518,7 @@
     <label>英語<input id="editEn" autocomplete="off" autocapitalize="off"></label>
     <label>読み（表示用）<input id="editReading" autocomplete="off"></label>
     <label>読み（検索用）<input id="editSearchReading" autocomplete="off" placeholder="表示用と同じなら空でOK"></label>
-    <button id="editSaveBtn">保存</button>
+    <button id="editSaveBtn" class="big-btn">保存</button>
     <div id="editActions">
       <button id="editAddBelowBtn">＋ この下に追加</button>
       <button id="editDeleteBtn">🗑 削除</button>
@@ -597,33 +547,23 @@
   </div>
 </div>
 
-<!-- 例文モーダル -->
-<div id="exampleModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:1000; justify-content:center; align-items:center;">
-  <div style="background:#fff; width:90%; max-width:800px; height:80%; border-radius:8px; overflow:hidden; display:flex; flex-direction:column;">
-    <div style="padding:8px; background:#007bff; color:white; font-weight:bold; display:flex; justify-content:space-between; align-items:center;">
-      <span>例文</span>
-      <button id="closeExampleBtn" style="background:none; border:none; color:white; font-size:28px; line-height:1; padding:4px 8px; cursor:pointer;">✖</button>
-    </div>
-    <div id="exampleText"></div>
+<!-- クイズ終了（間違いなし） -->
+<div id="quizDoneNotice" class="notice-overlay">
+  <div class="notice-box">
+    <div class="notice-icon">🎉</div>
+    <h2>全問正解！</h2>
+    <p id="quizDoneText"></p>
+    <button id="quizDoneOk" class="notice-btn" style="background:#2f9e5b;">終了する</button>
   </div>
 </div>
 
-<!-- 左端初期化ゾーン -->
-<div id="leftResetZone"></div>
-
-<!-- ↑ボタン -->
-<button id="scrollTopBtn" style="
-  position: fixed;
-  bottom: 20px;
-  left: calc(50% - 300px + 10px);
-  display: none;
-  font-size: 32px;
-  cursor: pointer;
-  background: none;
-  border: none;
-  color: #007bff;
-  z-index: 9999;
-">↑</button>
+<!-- 例文モーダル -->
+<div id="exampleModal">
+  <div id="exampleFrame">
+    <div id="exampleHead"><span>例文</span><button id="closeExampleBtn" aria-label="閉じる">✕</button></div>
+    <div id="exampleText"></div>
+  </div>
+</div>
 
 <script>
 
@@ -5916,8 +5856,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const shuffleBtn = document.getElementById("shuffleBtn");
   const resetBtn = document.getElementById("resetBtn");
   const startQuizBtn = document.getElementById("startQuizBtn");
-  const startQuizEnToJBtn = document.getElementById("startQuizEnToJBtn");
-  const startAllQuizBtn = document.getElementById("startAllQuizBtn");
+  const quizCard = document.getElementById("quizCard");
+  const replayBtn = document.getElementById("replayBtn");
   const quizModeLabel = document.getElementById("quizModeLabel");
   const voiceBtn = document.getElementById("voiceToggleBtn");
   const resumeQuizBtn = document.getElementById("resumeQuizBtn");
@@ -5941,7 +5881,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const closeBtn = document.getElementById("closeExampleBtn");
   const scrollTopBtn = document.getElementById("scrollTopBtn");
   const scrollBottomBtn = document.getElementById("scrollBottomBtn");
-  const leftResetZone = document.getElementById("leftResetZone");
 
   // 音声モード："tts"（AI音声・最初はこちら）/ "dictionary"（辞書の録音を優先）。選んだモードは次回も使う
   let voiceMode = "tts";
@@ -6106,8 +6045,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
     speechSynthesis.speak(utterance);
   }
-  // 例文モーダル内の ▶️ ボタン（onclick属性）から呼ぶため
-  window.playTTS = playTTS;
+  // --- 苦手な単語：クイズで間違えたら入り、苦手クイズで正解したら外れる。端末に保存 ---
+  const WEAK_KEY = "weakWords";
+  let weakWords = [];   // { type, jp, en }
+  try { weakWords = JSON.parse(localStorage.getItem(WEAK_KEY) || "null") || seedWeakWords(); } catch (e) {}
+
+  // はじめて使うときは、途中のクイズで間違えた単語を入れておく
+  function seedWeakWords() {
+    const saved = JSON.parse(localStorage.getItem("savedQuiz") || "null");
+    return saved ? (saved.wrongQuizList || []).map(w => ({ type: w._type || saved.quizType || saved.currentType, jp: w.jp, en: w.en })) : [];
+  }
+  function saveWeakWords() {
+    try { localStorage.setItem(WEAK_KEY, JSON.stringify(weakWords)); } catch (e) {}
+  }
+  const sameWord = (w, type, item) => w.type === type && w.jp === item.jp && w.en === item.en;
+  function isWeak(type, item) { return weakWords.some(w => sameWord(w, type, item)); }
+  function setWeak(type, item, on) {
+    if (!originalData[type] || isWeak(type, item) === on) return;
+    if (on) weakWords.push({ type, jp: item.jp, en: item.en });
+    else weakWords = weakWords.filter(w => !sameWord(w, type, item));
+    saveWeakWords();
+  }
+  // 苦手な単語を、今の単語帳の中身で返す。訳やつづりを直した単語は、もう片方が同じなら同じ単語とみなす
+  function weakItems() {
+    const found = [];
+    weakWords.forEach(w => {
+      const list = originalData[w.type] || [];
+      const item = list.find(x => x.jp === w.jp && x.en === w.en) || list.find(x => x.en === w.en) || list.find(x => x.jp === w.jp);
+      if (item && !found.some(f => f.item === item)) found.push({ type: w.type, item });
+    });
+    return found;
+  }
 
   // --- 単語リスト ---
   function shuffleArray(arr) {
@@ -6133,15 +6101,14 @@ document.addEventListener("DOMContentLoaded", () => {
   try { if (localStorage.getItem("listLang") === "en") listLang = "en"; } catch (e) {}
   const listLangBtn = document.getElementById("listLangBtn");
   function updateListLangBtn() {
-    listLangBtn.textContent = listLang === "en" ? "表示: 英語" : "表示: 日本語";
+    listLangBtn.innerHTML = listLang === "en" ? "英語<br>表示中" : "日本語<br>表示中";
   }
   updateListLangBtn();
   listLangBtn.addEventListener("click", () => {
     listLang = listLang === "en" ? "jp" : "en";
     try { localStorage.setItem("listLang", listLang); } catch (e) {}
     updateListLangBtn();
-    if (searchInput.value.trim()) runSearch();
-    else renderList(currentType);
+    refreshList();
   });
 
   function createEntry(item, type) {
@@ -6153,58 +6120,70 @@ document.addEventListener("DOMContentLoaded", () => {
       jpDiv.className = "jp";
       jpDiv.textContent = listLang === "en" ? item.en : item.jp;
 
-      const detailsDiv = document.createElement("div");
-      detailsDiv.className = "details";
-
-      const enSpan = document.createElement("span");
-      enSpan.className = "en";
-      enSpan.textContent = listLang === "en" ? item.jp : item.en;
-
-      const kanaSpan = document.createElement("span");
-      kanaSpan.className = "kana";
-      if (item.reading) kanaSpan.textContent = item.reading;
-
-      const playBtn = document.createElement("button");
-      playBtn.className = "play-btn";
-      playBtn.textContent = "▶️";
-      playBtn.title = `発音再生: ${item.en}`;
-      playBtn.onclick = (e) => { e.stopPropagation(); playSound(item.en); };
-
-      const exampleBtn = document.createElement("button");
-      exampleBtn.className = "control-btn";
-      exampleBtn.textContent = "例文";
-      exampleBtn.style.marginLeft = "8px";
-      exampleBtn.onclick = (e) => {
-        e.stopPropagation();
-        if (type === "others" && item.example) {
-          showCustomExampleModal(item.exampleJp, item.example, item.jp, item.en);
-        } else {
-          const query = encodeURIComponent(item.en);
-          showWeblioExampleModal(`https://ejje.weblio.jp/sentence/content/${query}`);
-        }
-      };
-
-      detailsDiv.appendChild(enSpan);
-      if (item.reading) detailsDiv.appendChild(kanaSpan);
-      detailsDiv.appendChild(playBtn);
-      detailsDiv.appendChild(exampleBtn);
-
       entry.appendChild(jpDiv);
-      entry.appendChild(detailsDiv);
+      if (isWeak(type, item)) entry.classList.add("weak");
 
-      detailsDiv.style.display = "none";
       // 開いているときは上の行（英語表示なら英語）も長押しでコピーできる。文字を選んでいる間は閉じない
       jpDiv.addEventListener("click", () => {
         if (editMode) { handleEditTap(item, type); return; }
-        if (entry.classList.contains("open") && String(window.getSelection?.() || "").trim()) return;
-        const open = detailsDiv.style.display !== "flex";
-        detailsDiv.style.display = open ? "flex" : "none";
+        const open = !entry.classList.contains("open");
+        if (!open && String(window.getSelection?.() || "").trim()) return;
         entry.classList.toggle("open", open);
-        if (open) preloadAudio(item.en);
+        if (open) {
+          entry.appendChild(createDetails(entry, item, type));
+          preloadAudio(item.en);
+        } else {
+          entry.querySelector(".details").remove();
+        }
       });
 
-      if (editMode && !searchInput.value.trim()) enableDrag(entry, item, type);
+      if (editMode && !weakView && !searchInput.value.trim()) enableDrag(entry, item, type);
       return entry;
+  }
+
+  // 単語を開いたときの中身
+  function createDetails(entry, item, type) {
+    const details = document.createElement("div");
+    details.className = "details";
+    const en = document.createElement("span");
+    en.className = "en";
+    en.textContent = listLang === "en" ? item.jp : item.en;
+    details.appendChild(en);
+    if (item.reading) {
+      const kana = document.createElement("span");
+      kana.className = "kana";
+      kana.textContent = item.reading;
+      details.appendChild(kana);
+    }
+
+    const row = document.createElement("div");
+    row.className = "detail-btns";
+    const button = (cls, text, fn) => {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.textContent = text;
+      b.addEventListener("click", fn);
+      row.appendChild(b);
+      return b;
+    };
+    button("play-btn", "🔊 発音", () => playSound(item.en));
+    button("control-btn", "例文", () => {
+      if (type === "others" && item.example) showCustomExampleModal(item.exampleJp, item.example, item.jp, item.en);
+      else showWeblioExampleModal(`https://ejje.weblio.jp/sentence/content/${encodeURIComponent(item.en)}`);
+    });
+    const star = button("control-btn star-btn", "", () => {
+      setWeak(type, item, !isWeak(type, item));
+      showStar();
+    });
+    const showStar = () => {
+      const on = isWeak(type, item);
+      star.textContent = on ? "苦手から外す" : "苦手に入れる";
+      star.classList.toggle("on", on);
+      entry.classList.toggle("weak", on);
+    };
+    showStar();
+    details.appendChild(row);
+    return details;
   }
 
   function renderList(type) {
@@ -6231,22 +6210,41 @@ document.addEventListener("DOMContentLoaded", () => {
       currentType = btn.getAttribute("data-type");
       setActiveTab(currentType);
       searchInput.value = "";
+      weakView = false;
       resetList(currentType);
+      setShuffled(false);
       renderList(currentType);
+      window.scrollTo(0, 0);
     });
   });
 
+  // シャッフル中だけ「元の順に戻す」を出す
+  function setShuffled(on) {
+    resetBtn.style.display = on ? "" : "none";
+    shuffleBtn.innerHTML = on ? "もう一度<br>混ぜる" : "シャッフル";
+  }
+
   shuffleBtn.addEventListener("click", () => {
+    if (editMode) { showEditToast("編集モード中は、シャッフルできません。"); return; }
+    // 検索の結果や苦手の一覧を見ているときは、タブの一覧に戻してから混ぜる
+    if (weakView || searchInput.value.trim()) {
+      weakView = false;
+      searchInput.value = "";
+      resetList(currentType);
+    }
     currentList[currentType] = shuffleArray(currentList[currentType]);
-    // 全体検索の結果を表示中はそのまま
-    if (globalSearch && searchInput.value.trim()) return;
+    setShuffled(true);
     renderList(currentType);
+    window.scrollTo(0, 0);
   });
 
   resetBtn.addEventListener("click", () => {
     resetList(currentType);
+    setShuffled(false);
     searchInput.value = "";
+    weakView = false;
     renderList(currentType);
+    window.scrollTo(0, 0);
   });
 
   // --- 検索 ---
@@ -6266,13 +6264,13 @@ document.addEventListener("DOMContentLoaded", () => {
            (!!kana && [item.reading, item.searchReading].some(r => r && kanaKey(r).includes(kana)));
   }
 
-  // 全品詞から探して、品詞ごとに見出しを付けて並べる（タブの並び順）
-  function renderGlobalSearch(keyword) {
+  // 全品詞から pick に合う単語を、品詞ごとに見出しを付けて並べる（タブの並び順）
+  function renderGroups(pick, emptyText) {
     contentDiv.innerHTML = "";
     let total = 0;
     tabButtons.forEach(btn => {
       const type = btn.getAttribute("data-type");
-      const hits = (originalData[type] || []).filter(item => matchesKeyword(item, keyword));
+      const hits = (originalData[type] || []).filter(item => pick(item, type));
       if (hits.length === 0) return;
       total += hits.length;
 
@@ -6287,13 +6285,44 @@ document.addEventListener("DOMContentLoaded", () => {
     if (total === 0) {
       const empty = document.createElement("div");
       empty.className = "search-empty";
-      empty.textContent = `「${searchInput.value.trim()}」は見つかりませんでした`;
+      empty.textContent = emptyText;
       contentDiv.appendChild(empty);
     }
+    return total;
   }
+
+  function renderGlobalSearch(keyword) {
+    renderGroups(item => matchesKeyword(item, keyword), `「${searchInput.value.trim()}」は見つかりませんでした`);
+  }
+
+  // 苦手な単語の一覧
+  let weakView = false;
+  function renderWeakList() {
+    const items = new Set(weakItems().map(w => w.item));
+    const total = renderGroups(item => items.has(item), "苦手な単語はまだありません。クイズで間違えると、ここに入ります。");
+    const banner = document.createElement("div");
+    banner.className = "weak-banner";
+    const text = document.createElement("span");
+    text.textContent = `苦手な単語 ${total}語`;
+    const close = document.createElement("button");
+    close.className = "control-btn";
+    close.textContent = "閉じる";
+    close.addEventListener("click", () => { weakView = false; refreshList(); });
+    banner.append(text, close);
+    contentDiv.prepend(banner);
+  }
+  document.getElementById("weakListBtn").addEventListener("click", () => {
+    document.getElementById("infoOverlay").style.display = "none";
+    searchInput.value = "";
+    weakView = true;
+    renderWeakList();
+    window.scrollTo(0, 0);
+  });
 
   function runSearch() {
     const keyword = searchInput.value.trim().toLowerCase();
+    weakView = false;
+    setShuffled(false);
     if (keyword && globalSearch) {
       renderGlobalSearch(keyword);
       return;
@@ -6303,19 +6332,28 @@ document.addEventListener("DOMContentLoaded", () => {
     renderList(currentType);
   }
 
-  searchInput.addEventListener("input", runSearch);
+  // 1文字ごとに全部探し直すと重いので、入力が少し止まってから探す
+  let searchTimer;
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { runSearch(); window.scrollTo(0, 0); }, 150);
+  });
 
   globalSearchBtn.addEventListener("click", () => {
     globalSearch = !globalSearch;
     globalSearchBtn.classList.toggle("active", globalSearch);
-    globalSearchBtn.textContent = globalSearch ? "全体検索" : "品詞内検索";
+    globalSearchBtn.textContent = globalSearch ? "全体検索" : "タブ内";
     runSearch();
   });
 
-  // --- スクロールボタン ---
-  window.addEventListener("scroll", () => {
-    scrollTopBtn.style.display = window.scrollY > 100 ? "block" : "none";
-  });
+  // --- スクロールボタン：上のほうにいるときは「↓」、下げたら「↑」に変わる ---
+  function updateJumpBtn() {
+    const low = window.scrollY > 200;
+    scrollTopBtn.style.display = low ? "" : "none";
+    scrollBottomBtn.style.display = low ? "none" : "";
+  }
+  window.addEventListener("scroll", updateJumpBtn, { passive: true });
+  updateJumpBtn();
   scrollTopBtn.addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
@@ -6323,16 +6361,18 @@ document.addEventListener("DOMContentLoaded", () => {
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
   });
 
-  // --- 左端長押しで初期化（スマホ0.3秒・PC0.15秒） ---
+  // --- タイトルを押すと最初の状態に戻す（前の左端長押しの代わり） ---
   function resetAll() {
     for (const type in currentList) resetList(type);
     currentType = "verbs";
     setActiveTab("verbs");
-    renderList(currentType);
     searchInput.value = "";
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    weakView = false;
+    setShuffled(false);
+    renderList(currentType);
+    window.scrollTo(0, 0);
   }
-  addLongPress(leftResetZone, resetAll, { mouseMs: 150, touchMs: 300 });
+  document.getElementById("homeBtn").addEventListener("click", resetAll);
 
   // --- クイズ：問題表示 ---
 
@@ -6348,15 +6388,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // クイズ画面左上の「何のクイズ中か」の表示
   function updateQuizModeLabel() {
-    if (quizType === "all") {
-      quizModeLabel.textContent = "🌐 全体クイズ（全品詞・方向ランダム）";
-      quizModeLabel.style.setProperty("--mode-color", "#6c757d");
-    } else {
-      quizModeLabel.textContent = `${typeNames[quizType] || quizType}クイズ ・ ${quizDirection}`;
-      quizModeLabel.style.setProperty("--mode-color", categoryColors[quizType] || "#555");
-    }
-    // 例文ボタンが出るクイズでは、問題ごとに高さが変わらないよう段の場所を確保しておく
-    document.getElementById("quizExampleSlot").classList.toggle("reserved", quizType === "others" || quizType === "all");
+    quizModeLabel.textContent = `${typeNames[quizType] || quizType} ・ ${DIR_NAMES[quizDirection] || quizDirection}`;
+    const color = quizType === "all" ? "#6c757d" : quizType === "weak" ? "#c23b40" : categoryColors[quizType] || "#555";
+    // 明るい色の品詞でも白い文字が読めるよう、少し暗くする
+    quizModeLabel.style.setProperty("--mode-color", `color-mix(in srgb, ${color} 72%, #000)`);
+  }
+
+  // クイズ画面を出す／閉じる（出している間は、後ろの一覧が動かないようにする）
+  function openQuizScreen() {
+    quizOverlay.style.display = "flex";
+    document.body.classList.add("locked");
+  }
+  function closeQuizScreen() {
+    quizOverlay.style.display = "none";
+    document.body.classList.remove("locked");
+    if (currentAudio) currentAudio.pause();
+    updateResumeBtn();
+    refreshList(); // 苦手の印を付け直す
   }
 
   // 通常・復習で共通の表示部分
@@ -6367,7 +6415,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function resetHint(item) {
     const type = item && item._type;
-    hintRow.style.display = quizType === "all" && type ? "flex" : "none";
+    hintRow.style.display = (quizType === "all" || quizType === "weak") && type ? "flex" : "none";
     hintBtn.style.display = "inline-block";
     hintText.style.display = "none";
     if (type) {
@@ -6383,6 +6431,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function showQuestion(item, index) {
     resetHint(item);
+    updateQuizExampleBtn(item);
     // 今の問題と次の問題の音声を先読みしておく
     preloadAudio(item.en);
     const list = isReviewMode ? reviewList : quizList;
@@ -6399,6 +6448,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     enText.style.display = "none";
     kanaText.style.display = "none";
+    // 英語が問題のときは、答えを見る前から発音を聞ける
+    replayBtn.style.display = directionOf(item) === "E→J" ? "block" : "none";
+    quizCard.scrollTop = 0;
+    document.querySelector("#quizBar i").style.width = `${(index / list.length) * 100}%`;
 
     showAnswerBtn.style.display = "inline-block";
     nextBtn.style.display = "none";
@@ -6409,7 +6462,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function showReviewQuestion() {
-    jpText.style.color = "orange"; // 復習はオレンジ
+    jpText.style.color = "#ffb74d"; // 復習はオレンジ
     showQuestion(reviewList[reviewIndex], reviewIndex);
     quizProgress.textContent = (isFinalReview ? "📚 全体復習中・" : "") + `復習 ${reviewIndex + 1} / ${reviewList.length}`;
     quizProgress.classList.toggle("final-review", isFinalReview);
@@ -6424,25 +6477,16 @@ document.addEventListener("DOMContentLoaded", () => {
       : `${currentQuizIndex + 1} / ${quizList.length} 問`;
     quizProgress.classList.toggle("final-review", isFinalReview);
 
-    if (directionOf(item) === "E→J") {
-      // 英語を常に再生可能に
-      enText.onclick = () => playSound(item.en);
-      jpText.style.cursor = "default";
-    } else {
-      enText.onclick = null;
-      jpText.style.cursor = "pointer";
-    }
+  }
 
-    // 「その他」は例文ボタンを出す
-    const existingBtn = document.getElementById("quizExampleBtn");
-    if (existingBtn) existingBtn.remove();
-
+  // 「その他」は例文ボタンを出す
+  function updateQuizExampleBtn(item) {
+    document.getElementById("quizExampleBtn")?.remove();
     if ((item._type || quizType) === "others") {
       const exampleBtn = document.createElement("button");
       exampleBtn.id = "quizExampleBtn";
       exampleBtn.className = "control-btn";
       exampleBtn.textContent = "例文";
-      exampleBtn.style.marginLeft = "8px";
       exampleBtn.onclick = () => {
         if (item.example && item.exampleJp) {
           showCustomExampleModal(item.exampleJp, item.example, item.jp, item.en);
@@ -6454,85 +6498,160 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // --- クイズ：開始・終了・保存 ---
-  startQuizBtn.addEventListener("click", () => {
-    quizDirection = "J→E";
-    startQuiz(currentType);
-  });
-  startQuizEnToJBtn.addEventListener("click", () => {
-    quizDirection = "E→J";
-    startQuiz(currentType);
-  });
-  startAllQuizBtn.addEventListener("click", () => {
-    quizDirection = "ランダム";
-    startQuiz("all");
-  });
+  // --- クイズ：設定画面 ---
+  // 出題する単語（このタブ／全体／苦手）・向き・問題数を選ぶ。向きは出題ごとに、全部まとめて端末に覚えておく
+  const quizSheet = document.getElementById("quizSheet");
+  const DIR_NAMES = { "J→E": "日 → 英", "E→J": "英 → 日", "ランダム": "ランダム" };
+  const quizPrefs = { scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E" }, count: 0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem("quizPrefs") || "{}");
+    Object.assign(quizPrefs, saved, { dirs: { ...quizPrefs.dirs, ...saved.dirs } });
+  } catch (e) {}
 
+  // 今の設定で出せる単語
+  function quizPool(scope) {
+    if (scope === "all") return Object.keys(originalData).flatMap(type => originalData[type].map(item => ({ ...item, _type: type })));
+    if (scope === "weak") return weakItems().map(w => ({ ...w.item, _type: w.type }));
+    return currentList[currentType].map(item => ({ ...item, _type: currentType }));
+  }
+
+  function renderSeg(id, options, value, onPick) {
+    const seg = document.getElementById(id);
+    seg.innerHTML = "";
+    options.forEach(([v, label, sub, disabled]) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (sub) {
+        const small = document.createElement("small");
+        small.textContent = sub;
+        b.appendChild(small);
+      }
+      b.disabled = !!disabled;
+      b.classList.toggle("on", v === value);
+      b.setAttribute("aria-pressed", v === value);
+      b.addEventListener("click", () => { onPick(v); renderQuizSheet(); });
+      seg.appendChild(b);
+    });
+  }
+
+  function renderQuizSheet() {
+    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: weakItems().length };
+    if (quizPrefs.scope === "weak" && !sizes.weak) quizPrefs.scope = "tab";
+    const scope = quizPrefs.scope;
+    renderSeg("scopeSeg", [
+      ["tab", typeNames[currentType], `${sizes.tab}語`],
+      ["all", "全体", `${sizes.all}語`],
+      ["weak", "苦手", `${sizes.weak}語`, !sizes.weak]
+    ], scope, v => { quizPrefs.scope = v; });
+    renderSeg("dirSeg", Object.entries(DIR_NAMES), quizPrefs.dirs[scope], v => { quizPrefs.dirs[scope] = v; });
+    renderSeg("countSeg", [[20, "20問"], [50, "50問"], [100, "100問"], [0, "全部"]], quizPrefs.count, v => { quizPrefs.count = v; });
+    const n = quizPrefs.count ? Math.min(quizPrefs.count, sizes[scope]) : sizes[scope];
+    startQuizBtn.textContent = `${n}問 はじめる`;
+    startQuizBtn.disabled = n === 0;
+    try { localStorage.setItem("quizPrefs", JSON.stringify(quizPrefs)); } catch (e) {}
+
+    // 途中のクイズ
+    const list = document.getElementById("savedQuizList");
+    list.innerHTML = "";
+    savedQuizzes().forEach(({ slot, state }) => {
+      const row = document.createElement("div");
+      row.className = "saved-quiz";
+      const go = document.createElement("button");
+      go.className = "go";
+      go.textContent = "続きから再開";
+      const small = document.createElement("small");
+      small.textContent = describeSaved(state);
+      go.appendChild(small);
+      go.addEventListener("click", () => { closeQuizSheet(); resumeQuiz(slot); });
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "消す";
+      del.addEventListener("click", () => {
+        if (!confirm(`途中のクイズ（${describeSaved(state)}）を消しますか？`)) return;
+        localStorage.removeItem(slot);
+        updateResumeBtn();
+        renderQuizSheet();
+      });
+      row.append(go, del);
+      list.appendChild(row);
+    });
+  }
+
+  function closeQuizSheet() { quizSheet.style.display = "none"; }
+  document.getElementById("openQuizBtn").addEventListener("click", () => {
+    renderQuizSheet();
+    quizSheet.style.display = "flex";
+  });
+  document.getElementById("quizSheetClose").addEventListener("click", closeQuizSheet);
+  quizSheet.addEventListener("click", e => { if (e.target === quizSheet) closeQuizSheet(); });
+  startQuizBtn.addEventListener("click", startQuiz);
+
+  // --- クイズ：保存する場所 ---
+  // 「全部」のクイズと、短いクイズ（問題数を決めたもの・苦手）は別々に保存する。
+  // 長いクイズの途中で短いクイズをやっても、長いほうの続きは消えない
+  const MAIN_SLOT = "savedQuiz";
+  const MINI_SLOT = "savedQuizMini";
+  let quizSlot = MAIN_SLOT;
+
+  function savedQuizzes() {
+    return [MAIN_SLOT, MINI_SLOT].map(slot => {
+      try { return { slot, state: JSON.parse(localStorage.getItem(slot)) }; } catch (e) { return { slot, state: null }; }
+    }).filter(s => s.state && s.state.quizList && s.state.quizList.length)
+      .sort((a, b) => (b.state.savedAt || 0) - (a.state.savedAt || 0));
+  }
+  function describeSaved(state) {
+    const type = state.quizType || state.currentType;
+    const at = Math.min(state.currentQuizIndex + 1, state.quizList.length);
+    return `${typeNames[type] || type} ・ ${DIR_NAMES[state.quizDirection] || state.quizDirection} ・ ${state.isFinalReview ? "全体復習 " : ""}${at} / ${state.quizList.length}問`;
+  }
+  function updateResumeBtn() {
+    resumeQuizBtn.style.display = savedQuizzes().length ? "" : "none";
+  }
+
+  // --- クイズ：開始・終了・保存 ---
   // 中断データ確認用のカテゴリ名（タブの表示名から作る）
   const typeNames = {};
   tabButtons.forEach(btn => { typeNames[btn.getAttribute("data-type")] = btn.textContent; });
   typeNames.all = "全体";
+  typeNames.weak = "苦手";
 
-  // 全体クイズ用：全品詞の単語に、品詞と出題方向（ランダム）を付けて集める
-  function buildAllQuizList() {
-    const list = [];
-    for (const type in originalData) {
-      originalData[type].forEach(item => {
-        list.push({ ...item, _type: type, _dir: Math.random() < 0.5 ? "J→E" : "E→J" });
-      });
-    }
-    return list;
-  }
-
-  function startQuiz(type) {
-    // 保存データがあるかチェックして確認を出す
-    const saved = localStorage.getItem("savedQuiz");
-    if (saved) {
-      try {
-        const state = JSON.parse(saved);
-        const savedType = state.quizType || state.currentType;
-        const savedTypeName = typeNames[savedType] || savedType;
-        const savedDirection = state.quizDirection || "不明";
-        const message = `【中断データがあります】\n\n` +
-                        `進行中：${savedTypeName} (${savedDirection} クイズ)\n\n` +
-                        `このデータを破棄して新しく始めますか？\n` +
-                        `（キャンセルで元のクイズを再開できます）`;
-        if (!confirm(message)) return;
-      } catch (e) {
-        console.error("保存データの解析に失敗しました", e);
-      }
-    }
+  function startQuiz() {
+    const { scope, count } = quizPrefs;
+    const pool = shuffleArray(quizPool(scope));
+    if (pool.length === 0) return;
+    const short = scope === "weak" || (count > 0 && count < pool.length);
+    const slot = short ? MINI_SLOT : MAIN_SLOT;
+    // 同じ場所に途中のクイズがあるときだけ確認する
+    const old = savedQuizzes().find(s => s.slot === slot);
+    if (old && !confirm(`途中のクイズがあります。\n\n${describeSaved(old.state)}\n\nこれを消して、新しく始めますか？`)) return;
 
     // 新しく始めるための初期化
-    quizType = type;
-    quizList = shuffleArray(type === "all" ? buildAllQuizList() : [...currentList[type]]);
+    quizSlot = slot;
+    quizType = scope === "tab" ? currentType : scope;
+    quizDirection = quizPrefs.dirs[scope];
+    quizList = (count > 0 ? pool.slice(0, count) : pool);
+    if (quizDirection === "ランダム") quizList.forEach(q => { q._dir = Math.random() < 0.5 ? "J→E" : "E→J"; });
     currentQuizIndex = 0;
     isReviewMode = false;
     isFinalReview = false;
+    wrongQuizList = [];
     currentBatchWrong = [];
     reviewWrongList = [];
+    saveFailed = false;
 
-    if (quizList.length === 0) { alert("問題がありません"); return; }
-
-    localStorage.removeItem("savedQuiz");
     autoSaveQuizState();
-
+    closeQuizSheet();
     updateQuizModeLabel();
     showQuizQuestion();
-    quizOverlay.style.display = "flex";
-
-    // 復習の間隔を変えられるようにする
-    batchSizeSelect.disabled = false;
-    batchSizeSelect.style.background = "#f9f9f9";
-
-    resumeQuizBtn.style.display = "none";
+    openQuizScreen();
+    batchSizeSelect.disabled = false; // 1問目の答えを見るまでは、復習の間隔を変えられる
   }
 
-  // クイズが最後まで到達した時の処理
   // クイズが最後まで到達した時の処理（間違いがあれば全体復習へ）
   function finishQuiz() {
     if (wrongQuizList.length > 0) {
       const again = isFinalReview; // 全体復習の中でまた間違えた
+      const total = quizList.length, wrong = wrongQuizList.length;
       quizList = shuffleArray([...wrongQuizList]);
       wrongQuizList = [];
       currentQuizIndex = 0;
@@ -6541,7 +6660,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       document.getElementById("finalReviewText").textContent = again
         ? "まだ間違えた問題があります。もう一度解き直しましょう。"
-        : "このクイズで間違えた問題を、全部解き直しましょう。";
+        : `${total}問中 ${total - wrong}問 正解！\n間違えた ${wrong}問を、全部解き直しましょう。`;
       const notice = document.getElementById("finalReviewNotice");
       notice.style.display = "flex";
       document.getElementById("startFinalReviewConfirm").onclick = () => {
@@ -6551,8 +6670,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    quizOverlay.style.display = "none";
-    localStorage.removeItem("savedQuiz");
+    const total = quizList.length;
+    localStorage.removeItem(quizSlot);
+    closeQuizScreen();
     if (isFinalReview) {
       isFinalReview = false;
       const notice = document.getElementById("finalReviewFinishNotice");
@@ -6561,10 +6681,14 @@ document.addEventListener("DOMContentLoaded", () => {
         notice.style.display = "none";
       };
     } else {
-      alert("全問終了！");
+      document.getElementById("quizDoneText").textContent = `${total}問、すべて正解しました。`;
+      const notice = document.getElementById("quizDoneNotice");
+      notice.style.display = "flex";
+      document.getElementById("quizDoneOk").onclick = () => { notice.style.display = "none"; };
     }
   }
 
+  let saveFailed = false;
   function autoSaveQuizState() {
     if (!quizList || quizList.length === 0) return;
     const state = {
@@ -6581,13 +6705,23 @@ document.addEventListener("DOMContentLoaded", () => {
       isReviewMode,
       reviewList,
       reviewIndex,
-      reviewWrongList
+      reviewWrongList,
+      savedAt: Date.now()
     };
-    localStorage.setItem("savedQuiz", JSON.stringify(state));
+    try {
+      localStorage.setItem(quizSlot, JSON.stringify(state));
+    } catch (e) {
+      // 保存できなくてもクイズは続けられるようにして、一度だけ知らせる
+      if (!saveFailed) showEditToast("⚠ クイズの途中経過を保存できませんでした。");
+      saveFailed = true;
+    }
   }
 
+  try { batchSize = parseInt(localStorage.getItem("batchSize")) || 10; } catch (e) {}
+  batchSizeSelect.value = batchSize;
   batchSizeSelect.addEventListener("change", (e) => {
     batchSize = parseInt(e.target.value);
+    try { localStorage.setItem("batchSize", batchSize); } catch (err) {}
     autoSaveQuizState();
   });
 
@@ -6608,7 +6742,6 @@ document.addEventListener("DOMContentLoaded", () => {
   showAnswerBtn.addEventListener("click", () => {
     // 答えを見たら復習の間隔はロック
     batchSizeSelect.disabled = true;
-    batchSizeSelect.style.background = "#eee";
 
     enText.style.display = "block";
     kanaText.style.display = "block";
@@ -6618,8 +6751,14 @@ document.addEventListener("DOMContentLoaded", () => {
     nextBtn.style.display = "inline-block";
 
     const item = currentQuizItem();
-    enText.onclick = () => playSound(item.en);
+    replayBtn.style.display = "block";
     if (autoPlay) playSound(item.en);
+  });
+  replayBtn.addEventListener("click", () => playSound(currentQuizItem().en));
+  enText.addEventListener("click", () => playSound(currentQuizItem().en));
+  // 答えが隠れている間は、問題のまわりをタップしても答えが出る
+  quizCard.addEventListener("click", e => {
+    if (!e.target.closest("button") && showAnswerBtn.style.display !== "none") showAnswerBtn.click();
   });
 
   // 答えを見たときに英語の音声を自動で流すか（ON/OFF は端末に保存、最初は ON）
@@ -6703,6 +6842,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     const currentItem = quizList[currentQuizIndex];
+    // 苦手クイズで（復習ではなく1回目に）正解したら苦手から外す。「不正解」の押し間違いを直したときも外す
+    if (!isFinalReview && (quizType === "weak" || wrongQuizList.includes(currentItem))) setWeak(currentItem._type || quizType, currentItem, false);
     removeFrom(wrongQuizList, currentItem);
     removeFrom(currentBatchWrong, currentItem);
     advanceQuiz();
@@ -6717,6 +6858,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const currentItem = quizList[currentQuizIndex];
     addTo(currentBatchWrong, currentItem);
     addTo(wrongQuizList, currentItem);
+    setWeak(currentItem._type || quizType, currentItem, true);
     advanceQuiz();
   });
 
@@ -6738,21 +6880,18 @@ document.addEventListener("DOMContentLoaded", () => {
     nextBtn.style.display = "none";
   }
 
-  // やめる（長押し0.6秒）
-  addLongPress(quitQuizBtn, () => {
-    if (confirm("本当にクイズをやめますか？")) {
-      quizOverlay.style.display = "none";
-      localStorage.removeItem("savedQuiz");
-      resumeQuizBtn.style.display = "none";
-    }
-  }, { mouseMs: 600, touchMs: 600 });
+  // やめる：途中経過を消して終わる
+  quitQuizBtn.addEventListener("click", () => {
+    if (!confirm("クイズをやめて、途中経過を消しますか？\n（あとで続ける場合は「一時離脱」を押してください）")) return;
+    localStorage.removeItem(quizSlot);
+    closeQuizScreen();
+  });
 
-  // 一時離脱
+  // 一時離脱：途中経過を残して閉じる
   tempQuitBtn.addEventListener("click", () => {
     autoSaveQuizState();
-    alert("クイズを一時離脱しました");
-    quizOverlay.style.display = "none";
-    resumeQuizBtn.style.display = "inline-block";
+    closeQuizScreen();
+    showEditToast("途中まで保存しました");
   });
 
   // 保存したクイズは単語のコピーを持っているので、再開するときに今の単語帳の内容（読み・例文など）に差し替える。
@@ -6768,11 +6907,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // --- 続きから再開：クリックで再開、長押し0.8秒で破棄 ---
-  function resumeQuiz() {
-    const saved = localStorage.getItem("savedQuiz");
+  // --- 続きから再開 ---
+  function resumeQuiz(slot) {
+    const saved = localStorage.getItem(slot);
     if (!saved) return;
     const state = JSON.parse(saved);
+    quizSlot = slot;
     quizDirection = state.quizDirection;
     quizType = state.quizType || state.currentType;
     quizList = refreshSavedItems(state.quizList);
@@ -6798,19 +6938,15 @@ document.addEventListener("DOMContentLoaded", () => {
     updateQuizModeLabel();
     if (isReviewMode) showReviewQuestion();
     else showQuizQuestion();
-    quizOverlay.style.display = "flex";
-    resumeQuizBtn.style.display = "none";
+    openQuizScreen();
   }
 
-  resumeQuizBtn.addEventListener("click", resumeQuiz);
-  addLongPress(resumeQuizBtn, () => {
-    if (confirm("【警告】進行中のクイズデータを完全に破棄しますか？")) {
-      localStorage.removeItem("savedQuiz");
-      resumeQuizBtn.style.display = "none";
-    }
-  }, { mouseMs: 800, touchMs: 800 });
-
-  if (localStorage.getItem("savedQuiz")) resumeQuizBtn.style.display = "inline-block";
+  // 下のバーの「続きから再開」は、最後にやっていたほうを開く（もう片方は「クイズ」の中から選べる）
+  resumeQuizBtn.addEventListener("click", () => {
+    const latest = savedQuizzes()[0];
+    if (latest) resumeQuiz(latest.slot);
+  });
+  updateResumeBtn();
 
   // --- 例文モーダル ---
   function showWeblioExampleModal(url) {
@@ -6826,20 +6962,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function showCustomExampleModal(textsJp, textsEn, originalJp = "", originalEn = "") {
     lastTapTime = 0; // モーダルを開くたびリセット
-    let html = "";
+    exampleText.innerHTML = "";
+    const add = (parent, tag, text, cls) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
     if (originalJp && originalEn) {
-      html += `<p style="margin-bottom:4px;"><strong>${originalJp}</strong></p>`;
-      html += `<p style="margin-bottom:12px;"><strong>${originalEn}</strong></p>`;
-      html += `<hr style="border:0; border-top:1px solid #ccc; margin:8px 0;">`;
+      add(add(exampleText, "p"), "strong", originalJp);
+      add(add(exampleText, "p"), "strong", originalEn);
+      add(exampleText, "hr");
     }
-    for (let i = 0; i < textsJp.length; i++) {
-      html += `<p style="margin-bottom:2px;">${textsJp[i]}</p>`;
-      html += `<p style="margin-bottom:12px;">
-  <span class="hidden-en" onclick="this.classList.remove('hidden-en');">${textsEn[i]}</span>
-  <button onclick="playTTS('${textsEn[i]}')" style="margin-left:8px;">▶️</button>
-</p>`;
-    }
-    exampleText.innerHTML = html;
+    textsJp.forEach((jp, i) => {
+      add(exampleText, "p", jp);
+      const row = add(exampleText, "div", "", "ex-en");
+      const en = add(row, "span", textsEn[i], "hidden-en"); // タップで見せる
+      en.addEventListener("click", () => en.classList.remove("hidden-en"));
+      const play = add(row, "button", "🔊");
+      play.setAttribute("aria-label", "例文を聞く");
+      play.addEventListener("click", () => playTTS(textsEn[i]));
+    });
+    if (!textsJp.length) add(exampleText, "p", "例文はまだありません。");
     textsEn.forEach(preloadAudio);
     exampleModal.style.display = "flex";
   }
@@ -7147,16 +7292,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   addSendBtn.addEventListener("click", async () => {
     addSendBtn.disabled = true;
-    addStatus.style.color = "#333";
+    addStatus.style.color = "";
     addStatus.textContent = "送信中…";
     try {
       await appendToInbox(addText.value);
-      addStatus.style.color = "#1e7e34";
+      addStatus.style.color = "#6fd99a";
       addStatus.textContent = "✅ 送信しました。数分で単語帳に反映されます（反映されたら「前回から変更がありました」が出ます）。";
       addText.value = "";
       updateAddSummary();
     } catch (e) {
-      addStatus.style.color = "#c0392b";
+      addStatus.style.color = "#ff9c9e";
       addStatus.textContent = navigator.onLine === false || e instanceof TypeError
         ? "ネットにつながっていないため送信できませんでした。書きかけは残っているので、つながったらもう一度送信してください。"
         : "送信できませんでした：" + e.message;
@@ -7179,7 +7324,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let addAfter = undefined; // 追加するとき：この単語の下（null なら一番上）。undefined なら編集
 
   function refreshList() {
-    if (searchInput.value.trim()) runSearch();
+    if (weakView) renderWeakList();
+    else if (searchInput.value.trim()) runSearch();
     else renderList(currentType);
   }
 
@@ -7188,7 +7334,10 @@ document.addEventListener("DOMContentLoaded", () => {
     editModeBtn.classList.toggle("on", editMode);
     document.body.classList.toggle("edit-mode", editMode);
     // 並び替えは元の順番で行うので、シャッフルは戻す
-    if (editMode) for (const type in originalData) resetList(type);
+    if (editMode) {
+      for (const type in originalData) resetList(type);
+      setShuffled(false);
+    }
     refreshList();
   });
 
@@ -7271,7 +7420,6 @@ document.addEventListener("DOMContentLoaded", () => {
     function place(y) {
       drag.y = y;
       const point = y - drag.gap;
-      drag.ghost.style.top = (point - drag.ghost.offsetHeight - 6) + "px";
       const others = [...contentDiv.querySelectorAll(".entry")].filter(el => el !== entry);
       let before = null;
       for (const el of others) {
@@ -7284,13 +7432,16 @@ document.addEventListener("DOMContentLoaded", () => {
       let prev = drag.line.previousElementSibling;
       while (prev && (prev === entry || !prev.classList.contains("entry"))) prev = prev.previousElementSibling;
       drag.where.textContent = prev ? `↓「${prev.querySelector(".jp").textContent}」の下に入る` : "↓ 一番上に入る";
+      // 影が水色の線と「ここに入る」に重ならないよう、必ず線より上に置く
+      const bottom = Math.min(point - 6, drag.line.getBoundingClientRect().top - 18);
+      drag.ghost.style.top = (bottom - drag.ghost.offsetHeight) + "px";
     }
 
     // 画面の上下の端に近づいたら自動でスクロール
     function autoScroll() {
       if (!drag) return;
       const topEdge = (document.getElementById("topBar")?.getBoundingClientRect().bottom || 0) + 40;
-      const bottomEdge = window.innerHeight - 60;
+      const bottomEdge = window.innerHeight - 110; // 下のバーのぶんを空ける
       const point = drag.y - drag.gap;
       let dy = 0;
       if (point < topEdge) dy = -Math.min(20, (topEdge - point) / 3 + 4);
@@ -7386,7 +7537,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { item, type } = editTarget;
     const values = {};
     for (const k in editFields) values[k] = editFields[k].value.trim();
-    if (!values.jp || !values.en) { editStatus.style.color = "#c0392b"; editStatus.textContent = "日本語と英語は空にできません。"; return; }
+    if (!values.jp || !values.en) { editStatus.style.color = "#ff9c9e"; editStatus.textContent = "日本語と英語は空にできません。"; return; }
     let op;
     if (item) {
       if (values.jp === item.jp && values.en === item.en && values.reading === (item.reading || "") && values.searchReading === (item.searchReading || "")) {
@@ -7394,15 +7545,15 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       if (values.en !== item.en && (originalData[type] || []).some(x => x !== item && x.jp === values.jp && x.en === values.en)) {
-        editStatus.style.color = "#c0392b"; editStatus.textContent = "同じ日本語・英語の単語がもうあります。"; return;
+        editStatus.style.color = "#ff9c9e"; editStatus.textContent = "同じ日本語・英語の単語がもうあります。"; return;
       }
       op = { op: "edit", type, match: { jp: item.jp, en: item.en }, set: values };
     } else {
-      if (indexIn(type, values) >= 0) { editStatus.style.color = "#c0392b"; editStatus.textContent = "同じ日本語・英語の単語がもうあります。"; return; }
+      if (indexIn(type, values) >= 0) { editStatus.style.color = "#ff9c9e"; editStatus.textContent = "同じ日本語・英語の単語がもうあります。"; return; }
       op = { op: "add", type, item: values, after: addAfter ? { jp: addAfter.jp, en: addAfter.en } : null };
     }
     editSaveBtn.disabled = true;
-    editStatus.style.color = "#333";
+    editStatus.style.color = "";
     editStatus.textContent = "送信中…";
     try {
       await sendEdit(op);
@@ -7410,7 +7561,7 @@ document.addEventListener("DOMContentLoaded", () => {
       refreshList();
       showEditToast(item ? "✅ 保存しました。数分で単語帳に反映されます。" : "✅ 追加しました。数分で単語帳に反映されます（読みが空ならAIが作ります）。");
     } catch (e) {
-      editStatus.style.color = "#c0392b";
+      editStatus.style.color = "#ff9c9e";
       editStatus.textContent = editErrorText(e);
       editSaveBtn.disabled = false;
     }
@@ -7419,7 +7570,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("editDeleteBtn").addEventListener("click", async () => {
     const { item, type } = editTarget;
     if (!confirm(`「${item.en}（${item.jp}）」を削除しますか？`)) return;
-    editStatus.style.color = "#333";
+    editStatus.style.color = "";
     editStatus.textContent = "送信中…";
     try {
       await sendEdit({ op: "delete", type, match: { jp: item.jp, en: item.en } });
@@ -7427,7 +7578,7 @@ document.addEventListener("DOMContentLoaded", () => {
       refreshList();
       showEditToast("🗑 削除しました。数分で単語帳に反映されます。");
     } catch (e) {
-      editStatus.style.color = "#c0392b";
+      editStatus.style.color = "#ff9c9e";
       editStatus.textContent = editErrorText(e);
     }
   });
@@ -7454,7 +7605,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!el) {
       el = document.createElement("div");
       el.id = "editToast";
-      el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:3000;background:#333;color:#fff;padding:10px 14px;border-radius:8px;font-size:14px;max-width:90%;box-shadow:0 4px 12px rgba(0,0,0,0.5);";
+      el.style.cssText = "position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:3000;width:max-content;max-width:90%;pointer-events:none;padding:12px 16px;border-radius:12px;background:#eef0f3;color:#17181c;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,0.5);";
       document.body.appendChild(el);
     }
     el.textContent = text;
@@ -7604,7 +7755,7 @@ document.addEventListener("DOMContentLoaded", () => {
     openAddScreen(head + shared);
     addText.setSelectionRange(head.length, head.length);
     if (draft) {
-      addStatus.style.color = "#333";
+      addStatus.style.color = "";
       addStatus.textContent = "まだ送っていない分の後ろに足しました。";
     }
     updateAddSummary();
