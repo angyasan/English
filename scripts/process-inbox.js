@@ -60,7 +60,16 @@ function usageSummary() {
     ` / 約 $${dollars.toFixed(5)}（約 ${(dollars * YEN_PER_DOLLAR).toFixed(2)} 円、1ドル${YEN_PER_DOLLAR}円で計算）`;
 }
 
-async function classifyEntry(jp, en) {
+// 例文として使えるか（英語の文に日本語が混ざっていない・訳が日本語・TOEIC の訳に英字がない）
+function validExample(example, exampleJp, category) {
+  const ja = /[ぁ-んァ-ヶ一-龠]/;
+  if (typeof example !== 'string' || typeof exampleJp !== 'string') return false;
+  if (!example.trim() || ja.test(example) || !ja.test(exampleJp)) return false;
+  return !(category === 'toeic' && /[A-Za-zＡ-Ｚａ-ｚ]/.test(exampleJp));
+}
+
+// fixedCategory：入れる品詞が決まっているときに渡す（例文の雰囲気を合わせるため）
+async function classifyEntry(jp, en, fixedCategory = null) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -77,11 +86,15 @@ async function classifyEntry(jp, en) {
       system:
         '英単語帳に新しい単語を追加するための判定を行います。' +
         `以下のカテゴリのうち最も適切なものを1つ選び、` +
-        `英語表現のカタカナ読みを2種類生成してください。` +
+        `英語表現のカタカナ読みを2種類と、例文を1つ生成してください。` +
         `reading は表示用で、アメリカ英語の実際の発音に近いカタカナ（音のつながりや脱落も反映。` +
         `例: I got it→アイ ガラリッ, information→インファメイション, problem→プラブレム, right→ライッ）。` +
         `searchReading は検索用で、日本で一般的なカタカナ表記（例: information→インフォメーション, problem→プロブレム）。` +
         `単語の区切りは半角スペースにすること。` +
+        `example はその英語表現を使った短く自然な英文（5〜10語くらい、やさしい単語で、日本語訳の意味で使う）、` +
+        `exampleJp はその自然な日本語訳（与えられた日本語訳の言葉をなるべく使う）。` +
+        `性的な単語の例文は、露骨な描写をせず、言葉の説明や事実を述べる文にすること。` +
+        (fixedCategory === 'toeic' ? `TOEIC用の単語なので、例文は仕事・店・旅行などTOEICに出そうな場面にし、exampleJp には英字を一切使わないこと。` : '') +
         `カテゴリ一覧: ${CATEGORY_LIST.join(', ')}` +
         `（others=その他の表現・構文・言い回し, various=日常会話フレーズ・決まり文句, ` +
         `verbs=動詞・動作を表す表現（英語が複数単語の熟語/句動詞でも、日本語訳が動作を表すなら動詞）, ` +
@@ -90,7 +103,7 @@ async function classifyEntry(jp, en) {
         `conjunctions=接続詞, nsfw=性的な内容, pronouns=代名詞）` +
         '判定は英単語の形ではなく、日本語訳が表す意味・品詞を最優先すること。' +
         '出力は必ずJSONのみ。他の文字は一切含めないこと。' +
-        '形式: {"category":"verbs","reading":"カタカナ","searchReading":"カタカナ"}',
+        '形式: {"category":"verbs","reading":"カタカナ","searchReading":"カタカナ","example":"English sentence.","exampleJp":"日本語訳。"}',
       messages: [
         { role: 'user', content: `日本語: ${jp}\n英語: ${en}` },
       ],
@@ -111,10 +124,13 @@ async function classifyEntry(jp, en) {
   const cleaned = text.replace(/```json|```/g, '').trim();
   try {
     const parsed = JSON.parse(cleaned);
+    const hasExample = validExample(parsed.example, parsed.exampleJp, fixedCategory);
     return {
       category: CATEGORY_LIST.includes(parsed.category) ? parsed.category : null,
       reading: parsed.reading || '',
       searchReading: parsed.searchReading || '',
+      example: hasExample ? [parsed.example.trim()] : [],
+      exampleJp: hasExample ? [parsed.exampleJp.trim()] : [],
     };
   } catch (e) {
     console.log('AIの返答をJSONとして解析できませんでした:', text);
@@ -209,14 +225,16 @@ async function main() {
       skipped.push(`例文の行数が奇数のため最後の1行を無視: ${jp}`);
       rest = rest.slice(0, -1);
     }
-    const exampleJp = [];
-    const example = [];
+    let exampleJp = [];
+    let example = [];
     for (let i = 0; i < rest.length; i += 2) {
       exampleJp.push(rest[i]);
       example.push(rest[i + 1]);
     }
 
-    const result = await classifyEntry(jp, en);
+    const result = await classifyEntry(jp, en, blockCategory);
+    // 例文が書かれていなければ、AI が作ったものを入れる
+    if (!example.length && result.example?.length) ({ example, exampleJp } = result);
     const category = blockCategory || result.category;
     const reading = result.reading;
     // 検索用の読みは、表示用と違うときだけ入れる
@@ -236,7 +254,7 @@ async function main() {
     }
 
     let entryLine;
-    if (category === 'others' && example.length > 0) {
+    if (example.length > 0) {
       entryLine =
         `      { "jp": "${escapeForJs(jp)}", "en": "${escapeForJs(en)}", ` +
         `"reading": "${escapeForJs(reading)}"${searchPart}, "example": ${toJsArray(example)}, ` +
@@ -245,7 +263,7 @@ async function main() {
       entryLine = `      { "jp": "${escapeForJs(jp)}", "en": "${escapeForJs(en)}", "reading": "${escapeForJs(reading)}"${searchPart} },`;
     }
 
-    html = html.replace(markerFull, `${entryLine}\n${markerFull}`);
+    html = html.replace(markerFull, () => `${entryLine}\n${markerFull}`); // 例文の「$」が特別扱いされないよう関数で渡す
     processed.push(`[${category}] ${jp} / ${en} (${reading})${example.length ? ` 例文${example.length}件` : ''}`);
     }
   }
