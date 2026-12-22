@@ -73,6 +73,17 @@ function insertAt(lines, type, after, line) {
   return after == null;
 }
 
+// 読みと例文を AI に作ってもらう
+function askAI(jp, en, type) {
+  return require('./process-inbox').classifyEntry(jp, en, type);
+}
+
+function setExample(obj, ai) {
+  if (!ai.example?.length) return;
+  obj.example = ai.example;
+  obj.exampleJp = ai.exampleJp;
+}
+
 async function main() {
   if (!fs.existsSync(EDITS_PATH)) return console.log('edits.txt がありません。');
   const ops = fs.readFileSync(EDITS_PATH, 'utf8').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
@@ -92,11 +103,16 @@ async function main() {
         lines.splice(hit.idx, 1);
       } else if (op.op === 'edit') {
         const obj = { ...hit.obj };
+        const oldEn = obj.en;
         for (const [k, v] of Object.entries(op.set || {})) {
           if (!['jp', 'en', 'reading', 'searchReading'].includes(k) || typeof v !== 'string') continue;
           const value = v.trim();
           if (k === 'searchReading' && (!value || value === (op.set.reading ?? obj.reading))) delete obj.searchReading;
           else if (value || k === 'reading') obj[k] = value;
+        }
+        // 英語が変わったら例文も作り直す（「その他」は自分で書いた例文があるのでそのまま。作れなければ前のを残す）
+        if (obj.en !== oldEn && hit.type !== 'others' && process.env.ANTHROPIC_API_KEY) {
+          setExample(obj, await askAI(obj.jp, obj.en, hit.type));
         }
         lines[hit.idx] = serialize(obj, indentOf(lines[hit.idx]));
       } else {
@@ -111,14 +127,17 @@ async function main() {
       if (findEntry(lines, type, item)) { skipped.push(label + '（もうある）'); continue; }
       let reading = (item.reading || '').trim();
       let searchReading = (item.searchReading || '').trim();
-      if (!reading && process.env.ANTHROPIC_API_KEY) {
-        const { classifyEntry } = require('./process-inbox');
-        const result = await classifyEntry(item.jp, item.en);
-        reading = result.reading || '';
-        if (!searchReading) searchReading = result.searchReading || '';
+      let ai = {};
+      if (process.env.ANTHROPIC_API_KEY) {
+        ai = await askAI(item.jp, item.en, type);
+        if (!reading) {
+          reading = ai.reading || '';
+          if (!searchReading) searchReading = ai.searchReading || '';
+        }
       }
       const obj = { jp: item.jp.trim(), en: item.en.trim(), reading };
       if (searchReading && searchReading !== reading) obj.searchReading = searchReading;
+      setExample(obj, ai);
       const r = categoryRange(lines, type);
       const sample = r ? entriesOf(lines, type)[0] : null;
       const line = serialize(obj, sample ? indentOf(lines[sample.idx]) : '    ');
@@ -132,7 +151,7 @@ async function main() {
   fs.writeFileSync(HTML_PATH, lines.join('\n'), 'utf8');
   fs.writeFileSync(EDITS_PATH, '', 'utf8');
   console.log('反映した依頼:\n' + done.join('\n'));
-  if (ops.some(op => op.op === 'add')) console.log('\n' + require('./process-inbox').usageSummary());
+  if (ops.some(op => op.op === 'add' || op.op === 'edit')) console.log('\n' + require('./process-inbox').usageSummary());
   if (skipped.length) console.log('\n注意:\n' + skipped.join('\n'));
 }
 
