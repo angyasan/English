@@ -275,6 +275,11 @@
   .setting small { display: block; color: var(--muted); font-size: 12.5px; }
   .setting .control-btn { flex: none; min-height: 42px; background: var(--surface2); }
   #offlineStatus, #weakBackupStatus { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  #studyStats { margin: 0 0 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface2); }
+  #studyStats dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 15px; }
+  #studyStats dt { color: var(--muted); }
+  #studyStats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #studyStats dd b { font-size: 18px; }
   .setting-btns { flex: none; display: flex; gap: 6px; }
   #editOverlay label { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
   #editOverlay input, #editOverlay textarea { display: block; width: 100%; margin-top: 3px; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
@@ -313,7 +318,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.7.0</span>
+  <span id="appVersion">v3.8.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -512,9 +517,10 @@
   <div id="infoBox">
     <button id="infoCloseBtn" aria-label="閉じる">✖</button>
     <h3>設定とメモ</h3>
+    <div id="studyStats"></div>
     <div class="setting"><span>発音の声<small>AI音声：全部の単語が鳴る ／ 辞書音声：人の録音を優先</small></span><button id="voiceToggleBtn" class="control-btn">AI音声</button></div>
     <div class="setting"><span>苦手な単語<small>クイズで間違えた単語が、自動で入ります</small></span><button id="weakListBtn" class="control-btn">一覧を見る</button></div>
-    <div class="setting"><span>苦手と復習の控え<small>苦手な単語と「今日の復習」の予定をファイルに残すと、消えても元に戻せます</small></span><div class="setting-btns"><button id="weakExportBtn" class="control-btn">書き出す</button><button id="weakImportBtn" class="control-btn">読み込む</button></div></div>
+    <div class="setting"><span>学習データの控え<small>苦手な単語・「今日の復習」の予定・学習の記録をファイルに残すと、消えても元に戻せます</small></span><div class="setting-btns"><button id="weakExportBtn" class="control-btn">書き出す</button><button id="weakImportBtn" class="control-btn">読み込む</button></div></div>
     <input id="weakImportFile" type="file" style="display:none;">
     <div id="weakBackupStatus" role="status"></div>
 
@@ -6179,10 +6185,49 @@ document.addEventListener("DOMContentLoaded", () => {
     const step = Math.min(before[0] + 1, SRS_DAYS.length - 1);
     return [step, today + SRS_DAYS[step]];
   }
+  // --- 学習の記録：日ごとの「答えた数・正解した数」。端末に保存（復習の解き直しは数えない） ---
+  const LOG_KEY = "studyLog";
+  let studyLog = {};   // 日（todayNumber と同じ数え方） → [答えた数, 正解した数]
+  try { studyLog = JSON.parse(localStorage.getItem(LOG_KEY) || "{}") || {}; } catch (e) {}
+  function saveStudyLog() {
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(studyLog)); } catch (e) {}
+  }
+  // before は、同じ日に同じ問題をもう答えていたときの結果（「前へ」で答え直したとき）。数を増やさずに、正解の数だけ直す
+  function logAnswer(correct, before) {
+    const day = todayNumber(), rec = studyLog[day] || (studyLog[day] = [0, 0]);
+    if (before === undefined) rec[0]++;
+    rec[1] += (correct ? 1 : 0) - (before ? 1 : 0);
+    saveStudyLog();
+  }
+  // 何日続けているか。今日まだやっていなければ、昨日までの分を数える
+  function studyStreak() {
+    let day = todayNumber(), n = 0;
+    if (!studyLog[day]) day--;
+    while (studyLog[day]) { n++; day--; }
+    return n;
+  }
+  function renderStudyStats() {
+    const box = document.getElementById("studyStats");
+    const days = Object.keys(studyLog);
+    if (!days.length) { box.textContent = "クイズに答えると、ここに学習の記録が出ます。"; return; }
+    const total = days.reduce((sum, d) => [sum[0] + studyLog[d][0], sum[1] + studyLog[d][1]], [0, 0]);
+    const today = studyLog[todayNumber()];
+    const text = rec => `<b>${rec[0].toLocaleString()}</b>問（正解 ${Math.round(rec[1] / rec[0] * 100)}%）`;
+    const streak = studyStreak();
+    box.innerHTML = `<dl>
+      <dt>今日</dt><dd>${today ? text(today) : "まだ"}</dd>
+      <dt>続けた日</dt><dd><b>${streak}</b>日${streak && !today ? "（今日やると続く）" : ""}</dd>
+      <dt>これまで</dt><dd>${text(total)}・${days.length}日</dd>
+    </dl>`;
+  }
+
   // クイズの答えを記録する。「前へ」で答え直したときは、答える前の記録から数え直す
   function recordSrs(item, correct) {
     const type = item._type || quizType;
     if (!originalData[type]) return;
+    const today = todayNumber();
+    logAnswer(correct, item._logged && item._logged[0] === today ? item._logged[1] : undefined);
+    item._logged = [today, correct];
     const key = srsKey(type, item);
     if (item._srs === undefined) item._srs = srs[key] || null;
     srs[key] = nextSrs(item._srs, correct);
@@ -6543,25 +6588,26 @@ document.addEventListener("DOMContentLoaded", () => {
     window.scrollTo(0, 0);
   });
 
-  // --- 苦手な単語と復習の予定の控え：ファイルに書き出して、消えたときや機種変更のときに読み込む ---
+  // --- 学習データ（苦手な単語・復習の予定・学習の記録）の控え：ファイルに書き出して、消えたときや機種変更のときに読み込む ---
   const WEAK_BACKUP_KEY = "weakBackupDate";
   const weakBackupStatus = document.getElementById("weakBackupStatus");
   const weakImportFile = document.getElementById("weakImportFile");
   function showWeakBackupStatus(message) {
     let last = "";
     try { last = localStorage.getItem(WEAK_BACKUP_KEY) || ""; } catch (e) {}
-    weakBackupStatus.textContent = `${message ? message + " ／ " : ""}苦手：${weakItems().length}語 ／ 復習の予定：${srsItems().length}語 ／ 最後に書き出した日：${last || "まだ"}`;
+    weakBackupStatus.textContent = `${message ? message + " ／ " : ""}苦手：${weakItems().length}語 ／ 復習の予定：${srsItems().length}語 ／ 学習の記録：${Object.keys(studyLog).length}日 ／ 最後に書き出した日：${last || "まだ"}`;
   }
-  document.getElementById("openInfoBtn").addEventListener("click", () => showWeakBackupStatus());
+  document.getElementById("openInfoBtn").addEventListener("click", () => { renderStudyStats(); showWeakBackupStatus(); });
 
   document.getElementById("weakExportBtn").addEventListener("click", async () => {
     const words = weakItems().map(w => ({ type: w.type, jp: w.item.jp, en: w.item.en }));
     const plans = srsItems().map(w => ({ type: w.type, jp: w.item.jp, en: w.item.en, step: w.step, due: w.due }));
-    if (!words.length && !plans.length) { showWeakBackupStatus("書き出す単語がありません"); return; }
+    const days = Object.keys(studyLog).length;
+    if (!words.length && !plans.length && !days) { showWeakBackupStatus("書き出すものがまだありません"); return; }
     const d = new Date();
     const today = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
     // iPhone の共有で断られにくいように、中身は JSON でも .txt にする
-    const file = new File([JSON.stringify({ weakWords: words, srs: plans }, null, 1)], `tangocho-${today}.txt`, { type: "text/plain" });
+    const file = new File([JSON.stringify({ weakWords: words, srs: plans, studyLog }, null, 1)], `tangocho-${today}.txt`, { type: "text/plain" });
     try {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
@@ -6577,7 +6623,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     try { localStorage.setItem(WEAK_BACKUP_KEY, today); } catch (e) {}
-    showWeakBackupStatus(`苦手 ${words.length}語・復習の予定 ${plans.length}語を書き出しました`);
+    showWeakBackupStatus(`苦手 ${words.length}語・復習の予定 ${plans.length}語・学習の記録 ${days}日を書き出しました`);
   });
 
   document.getElementById("weakImportBtn").addEventListener("click", () => weakImportFile.click());
@@ -6585,11 +6631,12 @@ document.addEventListener("DOMContentLoaded", () => {
   weakImportFile.addEventListener("change", async () => {
     const file = weakImportFile.files[0];
     if (!file) return;
-    let words = null, plans = [];
+    let words = null, plans = [], log = {};
     try {
       const data = JSON.parse(await file.text());
       words = data.weakWords;
       if (Array.isArray(data.srs)) plans = data.srs; // 前の版の控えには入っていない
+      if (data.studyLog && typeof data.studyLog === "object") log = data.studyLog;
     } catch (e) {}
     weakImportFile.value = "";
     if (!Array.isArray(words)) { showWeakBackupStatus("この単語帳の控えではないファイルです"); return; }
@@ -6615,7 +6662,17 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     saveSrs();
     updateDueBadge();
-    showWeakBackupStatus(`苦手 ${added}語・復習の予定 ${addedPlans}語を足しました${missing ? `（今の単語帳にない${missing}件は飛ばしました）` : ""}`);
+    // 学習の記録は、同じ日の記録が両方にあれば、答えた数が多いほうを残す
+    let addedDays = 0;
+    Object.entries(log).forEach(([day, rec]) => {
+      if (!/^\d{5}$/.test(day) || !Array.isArray(rec) || !(rec[0] > 0) || !(rec[1] >= 0 && rec[1] <= rec[0])) return;
+      if (studyLog[day] && studyLog[day][0] >= rec[0]) return;
+      if (!studyLog[day]) addedDays++;
+      studyLog[day] = [rec[0], rec[1]];
+    });
+    saveStudyLog();
+    renderStudyStats();
+    showWeakBackupStatus(`苦手 ${added}語・復習の予定 ${addedPlans}語・学習の記録 ${addedDays}日を足しました${missing ? `（今の単語帳にない${missing}件は飛ばしました）` : ""}`);
     refreshList();
   });
 
@@ -8252,7 +8309,9 @@ document.addEventListener("DOMContentLoaded", () => {
     return q.en.replace("___", q.answer);
   }
 
+  let prepRetry = false; // 間違えた問題の解き直しは、学習の記録に数えない
   function startPrepQuiz(list) {
+    prepRetry = !!list;
     prepList = list || shuffleArray([...prepQuizData]).slice(0, PREP_QUIZ_SIZE);
     prepList = shuffleArray([...prepList]);
     prepIndex = 0;
@@ -8293,6 +8352,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function answerPrep(q, choice, btn, blank) {
     if (prepNextBtn.style.display === "inline-block") return; // 回答済み
     const ok = choice === q.answer;
+    if (!prepRetry) logAnswer(ok);
     [...prepChoicesDiv.children].forEach(b => {
       if (b.textContent === q.answer) b.classList.add("correct");
     });
