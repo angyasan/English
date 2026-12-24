@@ -171,6 +171,9 @@
     #quizContainer.cloze #jpText { font-size: 15px; }
     #clozeEn { margin-top: 6px; font-size: 19px; }
   }
+  #scopeSeg { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #scopeSeg button { grid-column: span 2; }
+  #scopeSeg button:nth-child(-n+2) { grid-column: span 3; }
   #dueNote { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   #openQuizBtn small { display: block; font-size: 11px; font-weight: normal; line-height: 1.2; white-space: nowrap; }
   #quizSheetBox > .big-btn { margin-top: 18px; }
@@ -292,7 +295,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.5.0</span>
+  <span id="appVersion">v3.6.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -573,7 +576,8 @@
   <div class="notice-box">
     <div class="notice-icon">🆕</div>
     <h2>前回から変更がありました</h2>
-    <p>単語の追加や、アプリの更新がありました。</p>
+    <p id="updateNoticeText">単語の追加や、アプリの更新がありました。</p>
+    <button id="newWordsQuizBtn" class="notice-btn" style="display:none; margin-bottom:10px; background:#28a745;">新しい単語でクイズ</button>
     <button id="updateNoticeOk" class="notice-btn" style="background:#007bff;">OK</button>
   </div>
 </div>
@@ -6196,6 +6200,85 @@ document.addEventListener("DOMContentLoaded", () => {
   // 日付が変わってから開き直したときのため
   document.addEventListener("visibilitychange", () => { if (!document.hidden) updateDueBadge(); });
 
+  // --- 新しい単語：前に開いたときになかった単語を、この端末で見つけた日と一緒に覚えておく ---
+  const NEW_DAYS = 30;          // 何日前に足した単語までを「新しい単語」とするか
+  const KNOWN_KEY = "knownWords"; // 前に開いたときの単語（短い符号にしたもの）
+  const NEW_KEY = "newWords";
+  let newWords = [];            // { type, jp, en, day }
+  let justAdded = 0;            // 今回開いて見つけた数
+  // この仕組みを入れる前に足した単語（単語帳に入れた日 → 品詞 → 英語）。30日たてば使われなくなる
+  const ADDED_BEFORE = {
+    "2026-11-29": {"adjectives": ["nerdy", "geeky"]},
+    "2026-11-30": {"adjectives": ["lethal"]},
+    "2026-12-02": {"verbs": ["swap", "procrastinate"], "nouns": ["glimpse"], "adverbs": ["meanwhile"], "adjectives": ["grateful"]},
+    "2026-12-03": {"various": ["Let's say"], "verbs": ["throw off"], "nouns": ["shorts", "stake", "badge"], "adjectives": ["tempting"], "toeic": ["rose", "independently", "even though", "in spite of", "be followed by 〜", "practical"]},
+    "2026-12-04": {"verbs": ["pass away", "leave alone"]},
+    "2026-12-05": {"nouns": ["pantry"], "adverbs": ["hence"], "toeic": ["draw up", "rebate", "stakeholder", "owe", "cc", "resume", "commence", "ambitious", "reinforce", "put up", "fundraise", "face", "direct", "wholesaler", "given that", "grateful", "stimulate", "user-friendly", "diagram", "meanwhile", "retain", "bolster", "suspend", "mileage"]},
+    "2026-12-06": {"toeic": ["defect"]},
+    "2026-12-19": {"verbs": ["dedicate"]},
+    "2026-12-24": {"nouns": ["summary", "bleeding", "swelling", "prescription", "pharmacy"]}
+  };
+  const shortHash = text => {
+    let h = 0;
+    for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  };
+  function findNewWords() {
+    const today = todayNumber();
+    let known = null;
+    try {
+      known = JSON.parse(localStorage.getItem(KNOWN_KEY) || "null");
+      newWords = JSON.parse(localStorage.getItem(NEW_KEY) || "[]") || [];
+    } catch (e) {}
+
+    const now = {}, unknown = [];
+    for (const type in originalData) {
+      const before = new Set(known && known[type] ? known[type].split(" ") : []);
+      const codes = originalData[type].map(item => shortHash(item.jp) + "." + shortHash(item.en));
+      now[type] = codes.join(" ");
+      if (known) codes.forEach((code, i) => { if (!before.has(code)) unknown.push({ type, code, item: originalData[type][i] }); });
+    }
+
+    if (known) {
+      // 訳やつづりを直した単語・別のタブに移した単語は、消えた単語と片方が同じなので、新しい単語に数えない
+      const current = new Set(Object.values(now).flatMap(line => line.split(" ")));
+      const currentIn = {};
+      for (const type in now) currentIn[type] = new Set(now[type].split(" "));
+      const gone = Object.keys(known).flatMap(type => known[type].split(" ").filter(code => code && !(currentIn[type] || current).has(code)));
+      unknown.forEach(({ type, code, item }) => {
+        const [jp, en] = code.split(".");
+        const i = gone.findIndex(g => { const [gJp, gEn] = g.split("."); return gJp === jp || gEn === en; });
+        if (i > -1) { gone.splice(i, 1); return; }
+        newWords.push({ type, jp: item.jp, en: item.en, day: today });
+        justAdded++;
+      });
+    } else {
+      // はじめてのとき
+      Object.entries(ADDED_BEFORE).forEach(([date, types]) => {
+        const day = Math.round(Date.parse(date) / 86400000);
+        for (const type in types) types[type].forEach(en => {
+          const item = (originalData[type] || []).find(x => x.en === en);
+          if (item) newWords.push({ type, jp: item.jp, en, day });
+        });
+      });
+    }
+    newWords = newWords.filter(w => today - w.day < NEW_DAYS);
+    try {
+      localStorage.setItem(KNOWN_KEY, JSON.stringify(now));
+      localStorage.setItem(NEW_KEY, JSON.stringify(newWords));
+    } catch (e) {}
+  }
+  findNewWords();
+  // 新しい単語を、今の単語帳の中身で返す。足した日が新しいものから
+  function newItems() {
+    const today = todayNumber(), found = [];
+    [...newWords].sort((a, b) => b.day - a.day).forEach(w => {
+      const item = today - w.day < NEW_DAYS && findCurrentWord(w);
+      if (item && !found.some(f => f.item === item)) found.push({ type: w.type, item });
+    });
+    return found;
+  }
+
   // --- 単語リスト ---
   function shuffleArray(arr) {
     const a = arr.slice();
@@ -6704,7 +6787,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // クイズ画面左上の「何のクイズ中か」の表示
   function updateQuizModeLabel() {
     quizModeLabel.textContent = `${typeNames[quizType] || quizType} ・ ${FORM_NAMES[quizForm] || DIR_NAMES[quizDirection] || quizDirection}`;
-    const color = quizType === "all" ? "#6c757d" : quizType === "weak" ? "#c23b40" : quizType === "due" ? "#2f9e5b" : categoryColors[quizType] || "#555";
+    const color = quizType === "all" ? "#6c757d" : quizType === "weak" ? "#c23b40" : quizType === "due" ? "#2f9e5b" : quizType === "new" ? "#8e5bd6" : categoryColors[quizType] || "#555";
     // 明るい色の品詞でも白い文字が読めるよう、少し暗くする
     quizModeLabel.style.setProperty("--mode-color", `color-mix(in srgb, ${color} 72%, #000)`);
   }
@@ -6730,7 +6813,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function resetHint(item) {
     const type = item && item._type;
-    hintRow.style.display = ["all", "weak", "due"].includes(quizType) && type ? "flex" : "none";
+    hintRow.style.display = ["all", "weak", "due", "new"].includes(quizType) && type ? "flex" : "none";
     hintBtn.style.display = "inline-block";
     hintText.style.display = "none";
     if (type) {
@@ -6875,10 +6958,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // --- クイズ：設定画面 ---
-  // 出題する単語（このタブ／全体／苦手／今日の復習）・向き・問題数を選ぶ。向きは出題ごとに、全部まとめて端末に覚えておく
+  // 出題する単語（このタブ／全体／苦手／今日の復習／新しい単語）・向き・問題数を選ぶ。向きは出題ごとに、全部まとめて端末に覚えておく
   const quizSheet = document.getElementById("quizSheet");
   const DIR_NAMES = { "J→E": "日 → 英", "E→J": "英 → 日", "ランダム": "ランダム" };
-  const quizPrefs = { form: "card", scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E", due: "J→E" }, count: 0 };
+  const quizPrefs = { form: "card", scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E", due: "J→E", new: "J→E" }, count: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem("quizPrefs") || "{}");
     Object.assign(quizPrefs, saved, { dirs: { ...quizPrefs.dirs, ...saved.dirs } });
@@ -6892,6 +6975,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function wordsInScope(scope) {
     if (scope === "all") return Object.keys(originalData).flatMap(type => originalData[type].map(item => ({ ...item, _type: type })));
     if (scope === "weak") return weakItems().map(w => ({ ...w.item, _type: w.type }));
+    if (scope === "new") return newItems().map(w => ({ ...w.item, _type: w.type }));
     if (scope === "due") return dueItems().map(w => ({ ...w.item, _type: w.type }));
     return currentList[currentType].map(item => ({ ...item, _type: currentType }));
   }
@@ -6916,7 +7000,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderQuizSheet() {
-    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: quizPool("weak").length, due: quizPool("due").length };
+    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: quizPool("weak").length, due: quizPool("due").length, new: quizPool("new").length };
     if (!sizes[quizPrefs.scope]) quizPrefs.scope = "tab";
     const scope = quizPrefs.scope;
     renderSeg("formSeg", [["card", "カード", "めくって答える"], ["cloze", "穴埋め", "例文の4択"], ["listen", "聞き取り", "音だけで答える"]], quizPrefs.form, v => { quizPrefs.form = v; });
@@ -6925,7 +7009,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ["tab", typeNames[currentType], `${sizes.tab}語`],
       ["all", "全体", `${sizes.all}語`],
       ["weak", "苦手", `${sizes.weak}語`, !sizes.weak],
-      ["due", "今日の復習", `${sizes.due}語`, !sizes.due]
+      ["due", "今日の復習", `${sizes.due}語`, !sizes.due],
+      ["new", "新しい単語", `${sizes.new}語`, !sizes.new]
     ], scope, v => { quizPrefs.scope = v; });
     renderDueNote(scope);
     renderSeg("dirSeg", Object.entries(DIR_NAMES), quizPrefs.dirs[scope], v => { quizPrefs.dirs[scope] = v; });
@@ -6967,7 +7052,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const note = document.getElementById("dueNote");
     const all = srsItems(), today = todayNumber();
     const hasDue = all.some(w => w.due <= today);
-    if (!all.length) note.textContent = "クイズで答えた単語は、1日後・3日後・1週間後…と間をあけて「今日の復習」に出ます。";
+    if (scope === "new") note.textContent = `最近${NEW_DAYS}日のあいだに足した単語です。`;
+    else if (!all.length) note.textContent = "クイズで答えた単語は、1日後・3日後・1週間後…と間をあけて「今日の復習」に出ます。";
     else if (!hasDue) {
       const next = Math.min(...all.map(w => w.due));
       const when = next - today === 1 ? "明日" : `${next - today}日後`;
@@ -6986,7 +7072,7 @@ document.addEventListener("DOMContentLoaded", () => {
   startQuizBtn.addEventListener("click", startQuiz);
 
   // --- クイズ：保存する場所 ---
-  // 「全部」のクイズと、短いクイズ（問題数を決めたもの・苦手・今日の復習）は別々に保存する。
+  // 「全部」のクイズと、短いクイズ（問題数を決めたもの・苦手・今日の復習・新しい単語）は別々に保存する。
   // 長いクイズの途中で短いクイズをやっても、長いほうの続きは消えない
   const MAIN_SLOT = "savedQuiz";
   const MINI_SLOT = "savedQuizMini";
@@ -7014,15 +7100,16 @@ document.addEventListener("DOMContentLoaded", () => {
   typeNames.all = "全体";
   typeNames.weak = "苦手";
   typeNames.due = "今日の復習";
+  typeNames.new = "新しい単語";
   updateDueBadge();
 
   function startQuiz() {
     const { scope, count } = quizPrefs;
-    // 今日の復習で問題数を決めたときは、予定の日が古いものから選ぶ
+    // 問題数を決めたときは、今日の復習は予定の日が古いもの、新しい単語は足した日が新しいものから選ぶ
     const all = quizPool(scope);
-    const pool = shuffleArray(scope === "due" && count > 0 ? all.slice(0, count) : all);
+    const pool = shuffleArray((scope === "due" || scope === "new") && count > 0 ? all.slice(0, count) : all);
     if (pool.length === 0) return;
-    const short = scope === "weak" || scope === "due" || (count > 0 && count < pool.length);
+    const short = ["weak", "due", "new"].includes(scope) || (count > 0 && count < pool.length);
     const slot = short ? MINI_SLOT : MAIN_SLOT;
     // 同じ場所に途中のクイズがあるときだけ確認する
     const old = savedQuizzes().find(s => s.slot === slot);
@@ -8183,6 +8270,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lastStamp && lastStamp !== stamp) {
       const notice = document.getElementById("updateNotice");
       notice.style.display = "flex";
+      // 新しい単語が入っていたら、そのままクイズを始められるようにする
+      if (justAdded) {
+        document.getElementById("updateNoticeText").textContent = `新しい単語が${justAdded}語入りました。`;
+        const quizBtn = document.getElementById("newWordsQuizBtn");
+        quizBtn.style.display = "";
+        quizBtn.onclick = () => {
+          notice.style.display = "none";
+          quizPrefs.scope = "new";
+          document.getElementById("openQuizBtn").click();
+        };
+      }
       document.getElementById("updateNoticeOk").onclick = () => { notice.style.display = "none"; };
     }
   }
