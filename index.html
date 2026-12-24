@@ -149,6 +149,25 @@
   .seg button.on { border-color: var(--blue); background: rgba(59,140,255,0.22); font-weight: bold; }
   .seg button.on small { color: #b9d5ff; font-weight: normal; }
   .seg button:disabled { opacity: 0.4; }
+  #clozeEn { display: none; margin: 14px 0 4px; font-size: 24px; font-weight: bold; line-height: 1.5; }
+  #clozeEn .blank { display: inline-block; min-width: 3em; border-bottom: 2px solid var(--muted); color: #6fd99a; }
+  #clozeEn .blank.wrong { color: #ff8b8e; }
+  #quizContainer.cloze #jpText { font-size: 18px; font-weight: normal; line-height: 1.5; }
+  #quizContainer.cloze #enText { font-size: 18px; }
+  #choiceNextBtn { grid-column: 1 / -1; background: var(--blue); }
+  #quizContainer.cloze #quizButtons { min-height: 62px; }
+  #quizChoices { flex: none; display: none; margin-bottom: 14px; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #quizChoices.long { grid-template-columns: 1fr; gap: 7px; margin-bottom: 10px; }
+  #quizChoices button { min-height: 54px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); color: var(--ink); font-size: 17px; line-height: 1.3; }
+  #quizChoices.long button { min-height: 44px; padding: 4px 8px; font-size: 16px; }
+  #quizChoices button.correct { background: var(--green); border-color: var(--green); color: #fff; }
+  #quizChoices button.wrong { background: var(--red); border-color: var(--red); color: #fff; }
+  @media (max-height: 620px) {
+    #quizContainer.cloze #quizButtons { min-height: 0; }
+    #quizContainer.cloze #quizCard { padding-top: 0; padding-bottom: 0; }
+    #quizContainer.cloze #jpText { font-size: 15px; }
+    #clozeEn { margin-top: 6px; font-size: 19px; }
+  }
   #dueNote { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   #openQuizBtn small { display: block; font-size: 11px; font-weight: normal; line-height: 1.2; white-space: nowrap; }
   #quizSheetBox > .big-btn { margin-top: 18px; }
@@ -270,7 +289,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.3.0</span>
+  <span id="appVersion">v3.4.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -323,11 +342,15 @@
     <button id="quizSheetClose" aria-label="閉じる">✕</button>
     <h3>クイズ</h3>
     <div id="savedQuizList"></div>
+    <div class="row-label">クイズの種類</div>
+    <div class="seg" id="formSeg"></div>
     <div class="row-label">出題する単語</div>
     <div class="seg" id="scopeSeg"></div>
     <p id="dueNote"></p>
-    <div class="row-label">問題 → 答え</div>
-    <div class="seg" id="dirSeg"></div>
+    <div id="dirRow">
+      <div class="row-label">問題 → 答え</div>
+      <div class="seg" id="dirSeg"></div>
+    </div>
     <div class="row-label">問題の数</div>
     <div class="seg" id="countSeg"></div>
     <button id="startQuizBtn" class="big-btn">はじめる</button>
@@ -360,6 +383,7 @@
     <!-- 答えが隠れている間は、ここをタップしても答えが出る -->
     <div id="quizCard">
       <div id="jpText"></div>
+      <div id="clozeEn"></div>
       <!-- 全体クイズ・苦手クイズのヒント：押すと品詞（どのタブの単語か）を表示 -->
       <div id="hintRow">
         <button id="hintBtn" class="control-btn">💡 ヒント</button>
@@ -376,10 +400,12 @@
       <button id="prevBtn">‹ 前へ</button>
       <div id="quizExampleSlot"></div>
     </div>
+    <div id="quizChoices"></div>
     <div id="quizButtons">
       <button id="showAnswerBtn">答えを見る</button>
       <button id="wrongBtn" style="display:none;">不正解だった</button>
       <button id="nextBtn" style="display:none;">正解・次へ</button>
+      <button id="choiceNextBtn" style="display:none;">次へ</button>
     </div>
   </div>
 </div>
@@ -3278,7 +3304,7 @@ document.addEventListener("DOMContentLoaded", () => {
 { "jp": "首相", "en": "prime minister", "reading": "プライム ミニスター", "example": ["The prime minister visited France."], "exampleJp": ["首相がフランスを訪問した。"] },
 { "jp": "大統領", "en": "president", "reading": "プレズィデン", searchReading: "プレジデント", "example": ["The president gave a speech."], "exampleJp": ["大統領が演説をした。"] },
 { "jp": "意見、思い、気持ち", "en": "sentiment", "reading": "センティメン", searchReading: "センチメント", "example": ["I share your sentiment."], "exampleJp": ["私もあなたと同じ気持ちです。"] },
-{ "jp": "領収書", "en": "recipt", "reading": "リスィート", searchReading: "レシート", "example": ["Can I have a receipt, please?"], "exampleJp": ["領収書をもらえますか？"] },
+{ "jp": "領収書", "en": "receipt", "reading": "リスィート", searchReading: "レシート", "example": ["Can I have a receipt, please?"], "exampleJp": ["領収書をもらえますか？"] },
 { "jp": "端", "en": "edge", "reading": "エッジ", "example": ["Don't stand near the edge."], "exampleJp": ["端の近くに立たないで。"] },
 { "jp": "幼馴染", "en": "childhood friend", "reading": "チャイルドフッ フレン", searchReading: "チャイルドフッド フレンド", "example": ["I married my childhood friend."], "exampleJp": ["幼馴染と結婚した。"] },
 { "jp": "面接", "en": "interview", "reading": "イナヴュー", searchReading: "インタビュー", "example": ["I have a job interview tomorrow."], "exampleJp": ["明日、仕事の面接がある。"] },
@@ -6532,6 +6558,122 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   document.getElementById("homeBtn").addEventListener("click", resetAll);
 
+  // --- 例文の穴埋め：例文の中から単語を探して、空らんと4つの選択肢を作る ---
+  // 形が変わった単語（went・studies など）も見つけられるように、不規則に変わるものだけ表で持つ
+  const IRREGULAR = {};
+  ("be am is are was were been being|become became|begin began begun|bend bent|bet|bind bound|bite bit bitten|bleed bled|blow blew blown|break broke broken|" +
+   "breed bred|bring brought|build built|burn burnt|burst|buy bought|catch caught|choose chose chosen|cling clung|come came|cost|creep crept|cut|deal dealt|dig dug|" +
+   "do does did done|draw drew drawn|dream dreamt|drink drank drunk|drive drove driven|eat ate eaten|fall fell fallen|feed fed|feel felt|fight fought|find found|" +
+   "flee fled|fly flew flown|forbid forbade forbidden|forget forgot forgotten|forgive forgave forgiven|freeze froze frozen|get got gotten|give gave given|" +
+   "go goes went gone|grind ground|grow grew grown|hang hung|have has had|hear heard|hide hid hidden|hit|hold held|hurt|keep kept|kneel knelt|know knew known|" +
+   "lay laid|lead led|lean leant|leap leapt|learn learnt|leave left|lend lent|let|lie lay lain lying|light lit|lose lost|make made|mean meant|meet met|" +
+   "mistake mistook mistaken|overcome overcame|pay paid|prove proven|put|quit|read|rebuild rebuilt|ride rode ridden|ring rang rung|rise rose risen|run ran|say said|see saw seen|" +
+   "seek sought|sell sold|send sent|set|sew sewn|shake shook shaken|shave shaven|shed|shine shone|shoot shot|show shown|shrink shrank shrunk|shut|sing sang sung|sink sank sunk|" +
+   "sit sat|sleep slept|slide slid|smell smelt|speak spoke spoken|speed sped|spend spent|spill spilt|spin spun|spit spat|split|spoil spoilt|spread|spring sprang sprung|" +
+   "stand stood|misunderstand misunderstood|oversleep overslept|overhear overheard|steal stole stolen|stick stuck|sting stung|stink stank stunk|strike struck|strive strove|swear swore sworn|sweep swept|swell swollen|swim swam swum|" +
+   "swing swung|take took taken|teach taught|tear tore torn|tell told|think thought|throw threw thrown|tie tying|die dying|undergo underwent undergone|understand understood|undo undid undone|upset|" +
+   "wake woke woken|wear wore worn|weave wove woven|weep wept|win won|wind wound|withdraw withdrew withdrawn|write wrote written|" +
+   "man men|woman women|child children|person people|foot feet|tooth teeth|mouse mice|goose geese")
+    .split("|").forEach(line => { const [base, ...rest] = line.split(" "); IRREGULAR[base] = rest; });
+  const NOUN_PLURALS = new Set("men women children people feet teeth mice geese goes does has".split(" "));
+
+  // 1語について、例文に出てきそうな形を全部ならべる
+  function wordForms(w) {
+    const lower = w.toLowerCase();
+    if (/^(one's|someone's|somebody's)$/.test(lower)) return ["my", "your", "his", "her", "its", "our", "their", "the", "[A-Za-z]+'s"];
+    if (/^(oneself|yourself)$/.test(lower)) return ["myself", "yourself", "himself", "herself", "itself", "ourselves", "themselves"];
+    if (/^(someone|somebody)$/.test(lower)) return ["someone", "somebody", "me", "you", "him", "her", "us", "them"];
+    if (!/^[a-z]+$/.test(lower) || lower.length < 2) return [w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")];
+    const forms = [w, w + "s", w + "es", w + "ed", w + "d", w + "ing", w + w.slice(-1) + "ed", w + w.slice(-1) + "ing"];
+    if (lower.endsWith("y")) forms.push(w.slice(0, -1) + "ies", w.slice(0, -1) + "ied");
+    if (lower.endsWith("e")) forms.push(w.slice(0, -1) + "ing");
+    if (lower.endsWith("f")) forms.push(w.slice(0, -1) + "ves");
+    if (lower.endsWith("fe")) forms.push(w.slice(0, -2) + "ves");
+    return forms.concat(IRREGULAR[lower] || []);
+  }
+
+  // 「be ready to / be 〜」「used to + 動詞の原形」などから、例文で探す英語だけを取り出す
+  function clozeTargets(en) {
+    return en.replace(/’/g, "'").replace(/[（(][^）)]*[）)]?/g, " ").split(/\s*(?:\/+|[,、=;])\s*/).map(part => {
+      const pieces = part.replace(/[.!?。]+\s*$/, "").split(/[^A-Za-z0-9'\- ]+|(?:^|\s)[A-HJ-Z](?=\s|$)/).map(x => x.trim()).filter(Boolean);
+      if (pieces.length !== 1) return ""; // 間に別の言葉が入る形（ask A to do など）は、空らんにしにくいので出さない
+      return pieces[0].replace(/^be\s+(?=\S)/i, "");
+    }).filter(Boolean);
+  }
+
+  // 例文と、その中で空らんにする場所。見つからなければ null
+  const clozeCache = new Map();
+  function clozeOf(item) {
+    const examples = item.example || [], examplesJp = item.exampleJp || [];
+    const cacheKey = item.en + "\n" + examples.join("\n");
+    if (clozeCache.has(cacheKey)) return clozeCache.get(cacheKey);
+    let found = null;
+    const targets = clozeTargets(item.en);
+    for (let i = 0; i < examples.length && !found; i++) {
+      if (!examplesJp[i]) continue;
+      const plain = examples[i].replace(/’/g, "'");
+      for (const target of targets) {
+        const words = target.split(/\s+/);
+        const m = new RegExp("(^|[^A-Za-z'-])(" + words.map(w => `(?:${wordForms(w).join("|")})`).join("\\s+") + ")(?![A-Za-z'-])", "i").exec(plain);
+        if (!m) continue;
+        const at = m.index + m[1].length, text = examples[i].slice(at, at + m[2].length);
+        // 形の種類。選択肢は同じ種類の単語から選ぶ（1つだけ -ing だと答えが分かってしまうため）
+        const pairs = text.toLowerCase().split(/\s+/).map((t, k) => [t, (words[k] || "").toLowerCase()]);
+        const changed = pairs.find(([t, w]) => t !== w && !/^(one|some)/.test(w));
+        const shape = !changed ? "base" : /ing$/.test(changed[0]) ? "ing" : NOUN_PLURALS.has(changed[0]) || (/s$/.test(changed[0]) && !(IRREGULAR[changed[1]] || []).includes(changed[0])) ? "s" : "past";
+        const start = /^$|[.!?]["']?\s+$/.test(examples[i].slice(0, at));
+        // 文の頭の大文字は、国や星の名前などを除いて小文字に戻しておく（別の問題の選択肢に使うため）
+        const keepCase = /^I\b/.test(text) || (/^[A-Z]/.test(target) && words.length < 3 && !/^(you|let|could|how|what|when|if|it|that|this|who|why|where|do|don't|can|should|not|no|as|in)\b/i.test(target));
+        found = {
+          sentence: examples[i], jp: examplesJp[i], before: examples[i].slice(0, at), text, after: examples[i].slice(at + text.length),
+          shape, start, word: start && !keepCase ? text[0].toLowerCase() + text.slice(1) : text
+        };
+        break;
+      }
+    }
+    clozeCache.set(cacheKey, found);
+    return found;
+  }
+
+  // 日本語訳の終わり方から、動詞・形容詞・それ以外をざっくり分ける（TOEIC のように品詞が混ざるタブ用）
+  const roughKind = jp => { const first = jp.split(/[、,・/／（(]/)[0].trim(); return /[うくぐすつぬぶむる]$/.test(first) ? "v" : /[いなの]$/.test(first) ? "a" : "n"; };
+  const kanjiOf = text => text.match(/[\u4e00-\u9fff]/g) || [];
+  const meaningsOf = jp => jp.split(/[、,・/／（）()\s]+/).map(x => x.replace(/[〜~]/g, "")).filter(x => x.length > 1);
+
+  // 選択肢を4つ作る。意味が近い単語（訳が同じ・同じ漢字を使う）は、どちらも正解になりかねないので入れない
+  function clozeChoices(item, cloze) {
+    const type = item._type || quizType;
+    const kanji = new Set(kanjiOf(item.jp)), meanings = meaningsOf(item.jp), kind = roughKind(item.jp);
+    const an = /\b(an?)\s+$/i.exec(cloze.before);
+    const vowel = w => /^[aeiou]/i.test(w);
+    const length = cloze.word.split(/\s+/).length;
+    const chosen = [], used = new Set([cloze.word.toLowerCase(), ...clozeTargets(item.en).map(t => t.toLowerCase())]);
+    // 条件をだんだんゆるめながら、3つそろうまで探す
+    const pick = (types, test) => {
+      if (chosen.length >= 3) return;
+      const list = shuffleArray(types.flatMap(t => originalData[t] || []));
+      for (const other of list) {
+        const c = clozeOf(other);
+        if (!c || used.has(c.word.toLowerCase()) || kanjiOf(other.jp).some(k => kanji.has(k))) continue;
+        const theirs = meaningsOf(other.jp);
+        if (theirs.some(a => meanings.some(b => a.includes(b) || b.includes(a)))) continue;
+        if (!test(c, other)) continue;
+        used.add(c.word.toLowerCase());
+        chosen.push(c.word);
+        if (chosen.length >= 3) return;
+      }
+    };
+    const sameLength = c => Math.abs(c.word.split(/\s+/).length - length) <= (length > 3 ? 2 : 0);
+    const article = c => !an || vowel(c.word) === (an[1].length === 2);
+    pick([type], (c, o) => c.shape === cloze.shape && sameLength(c) && article(c) && roughKind(o.jp) === kind);
+    pick([type], c => c.shape === cloze.shape && sameLength(c) && article(c));
+    pick([type], c => c.shape === cloze.shape && article(c));
+    pick([type], () => true);
+    pick(Object.keys(originalData).filter(t => t !== "nsfw"), () => true);
+    const upper = w => (cloze.start ? w[0].toUpperCase() + w.slice(1) : w);
+    return shuffleArray([cloze.text, ...chosen.map(upper)]);
+  }
+
   // --- クイズ：問題表示 ---
 
   // その問題の出題方向（全体クイズは1問ごとにランダム）
@@ -6544,9 +6686,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return isReviewMode ? reviewList[reviewIndex] : quizList[currentQuizIndex];
   }
 
+  // クイズの種類。card＝めくって自分で判定、cloze＝例文の穴埋め（4択）
+  let quizForm = "card";
+  const FORM_NAMES = { cloze: "穴埋め" };
+  // 今の問題を穴埋めで出すときの中身。あとで例文が直されて単語が見つからなくなったら null（ふつうの出し方にする）
+  function currentCloze(item) { return quizForm === "cloze" ? clozeOf(item) : null; }
+
   // クイズ画面左上の「何のクイズ中か」の表示
   function updateQuizModeLabel() {
-    quizModeLabel.textContent = `${typeNames[quizType] || quizType} ・ ${DIR_NAMES[quizDirection] || quizDirection}`;
+    quizModeLabel.textContent = `${typeNames[quizType] || quizType} ・ ${FORM_NAMES[quizForm] || DIR_NAMES[quizDirection] || quizDirection}`;
     const color = quizType === "all" ? "#6c757d" : quizType === "weak" ? "#c23b40" : quizType === "due" ? "#2f9e5b" : categoryColors[quizType] || "#555";
     // 明るい色の品詞でも白い文字が読めるよう、少し暗くする
     quizModeLabel.style.setProperty("--mode-color", `color-mix(in srgb, ${color} 72%, #000)`);
@@ -6588,12 +6736,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function showQuestion(item, index) {
+    const cloze = currentCloze(item);
     resetHint(item);
     updateQuizExampleBtn(item);
     // 今の問題と次の問題の音声を先読みしておく
-    preloadAudio(item.en);
+    const soundOf = q => (currentCloze(q) || { sentence: q.en }).sentence;
+    preloadAudio(soundOf(item));
     const list = isReviewMode ? reviewList : quizList;
-    if (list[index + 1]) preloadAudio(list[index + 1].en);
+    if (list[index + 1]) preloadAudio(soundOf(list[index + 1]));
 
     if (directionOf(item) === "J→E") {
       jpText.textContent = item.jp;
@@ -6612,12 +6762,59 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelector("#quizBar i").style.width = `${(index / list.length) * 100}%`;
 
     showAnswerBtn.style.display = "inline-block";
+    showClozeQuestion(item, cloze);
     nextBtn.style.display = "none";
     wrongBtn.style.display = "none";
     // 1問目以外なら「前へ」を出す（場所は常に確保）
     prevBtn.style.visibility = index > 0 ? "visible" : "hidden";
     prevBtn.style.display = "inline-block";
   }
+
+  // 穴埋めの問題と選択肢を出す（穴埋めでないときは隠す）
+  const clozeEn = document.getElementById("clozeEn");
+  const quizChoices = document.getElementById("quizChoices");
+  const choiceNextBtn = document.getElementById("choiceNextBtn");
+  let choiceCorrect = false;
+  function showClozeQuestion(item, cloze) {
+    document.getElementById("quizContainer").classList.toggle("cloze", !!cloze);
+    clozeEn.style.display = cloze ? "block" : "none";
+    quizChoices.style.display = cloze ? "grid" : "none";
+    choiceNextBtn.style.display = "none";
+    if (!cloze) return;
+    showAnswerBtn.style.display = "none";
+    replayBtn.style.display = "none";
+    hintRow.style.display = "none";
+    jpText.textContent = cloze.jp;
+    enText.textContent = `${item.en}　${item.jp}`;
+    const blank = document.createElement("span");
+    blank.className = "blank";
+    blank.innerHTML = "&nbsp;";
+    clozeEn.innerHTML = "";
+    clozeEn.append(cloze.before, blank, cloze.after);
+    const choices = clozeChoices(item, cloze);
+    quizChoices.innerHTML = "";
+    quizChoices.classList.toggle("long", choices.some(c => c.length > 18));
+    choices.forEach(choice => {
+      const b = document.createElement("button");
+      b.textContent = choice;
+      b.addEventListener("click", () => {
+        if (choiceNextBtn.style.display !== "none") return; // 回答済み
+        choiceCorrect = choice === cloze.text;
+        [...quizChoices.children].forEach(x => { if (x.textContent === cloze.text) x.classList.add("correct"); });
+        if (!choiceCorrect) { b.classList.add("wrong"); blank.classList.add("wrong"); }
+        blank.textContent = cloze.text;
+        batchSizeSelect.disabled = true;
+        enText.style.display = "block";
+        kanaText.style.display = "block";
+        replayBtn.style.display = "block";
+        choiceNextBtn.style.display = "inline-block";
+        if (autoPlay) playTTS(cloze.sentence);
+      });
+      quizChoices.appendChild(b);
+    });
+  }
+  // 4択では正解・不正解が決まっているので、「次へ」で同じ処理に進む
+  choiceNextBtn.addEventListener("click", () => (choiceCorrect ? nextBtn : wrongBtn).click());
 
   function showReviewQuestion() {
     jpText.style.color = "#ffb74d"; // 復習はオレンジ
@@ -6640,7 +6837,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // クイズ中の例文ボタンは「その他」だけ（例文を開くと答えの英語も見えるため）
   function updateQuizExampleBtn(item) {
     document.getElementById("quizExampleBtn")?.remove();
-    if ((item._type || quizType) === "others") {
+    if ((item._type || quizType) === "others" && !currentCloze(item)) {
       const exampleBtn = document.createElement("button");
       exampleBtn.id = "quizExampleBtn";
       exampleBtn.className = "control-btn";
@@ -6660,14 +6857,18 @@ document.addEventListener("DOMContentLoaded", () => {
   // 出題する単語（このタブ／全体／苦手／今日の復習）・向き・問題数を選ぶ。向きは出題ごとに、全部まとめて端末に覚えておく
   const quizSheet = document.getElementById("quizSheet");
   const DIR_NAMES = { "J→E": "日 → 英", "E→J": "英 → 日", "ランダム": "ランダム" };
-  const quizPrefs = { scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E", due: "J→E" }, count: 0 };
+  const quizPrefs = { form: "card", scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E", due: "J→E" }, count: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem("quizPrefs") || "{}");
     Object.assign(quizPrefs, saved, { dirs: { ...quizPrefs.dirs, ...saved.dirs } });
   } catch (e) {}
 
-  // 今の設定で出せる単語
+  // 今の設定で出せる単語。穴埋めは、例文の中に単語が見つかるものだけ
   function quizPool(scope) {
+    const items = wordsInScope(scope);
+    return quizPrefs.form === "cloze" ? items.filter(clozeOf) : items;
+  }
+  function wordsInScope(scope) {
     if (scope === "all") return Object.keys(originalData).flatMap(type => originalData[type].map(item => ({ ...item, _type: type })));
     if (scope === "weak") return weakItems().map(w => ({ ...w.item, _type: w.type }));
     if (scope === "due") return dueItems().map(w => ({ ...w.item, _type: w.type }));
@@ -6694,9 +6895,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderQuizSheet() {
-    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: weakItems().length, due: dueItems().length };
+    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: quizPool("weak").length, due: quizPool("due").length };
     if (!sizes[quizPrefs.scope]) quizPrefs.scope = "tab";
     const scope = quizPrefs.scope;
+    renderSeg("formSeg", [["card", "カード", "めくって答える"], ["cloze", "穴埋め", "例文の4択"]], quizPrefs.form, v => { quizPrefs.form = v; });
+    document.getElementById("dirRow").style.display = quizPrefs.form === "card" ? "" : "none";
     renderSeg("scopeSeg", [
       ["tab", typeNames[currentType], `${sizes.tab}語`],
       ["all", "全体", `${sizes.all}語`],
@@ -6777,7 +6980,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function describeSaved(state) {
     const type = state.quizType || state.currentType;
     const at = Math.min(state.currentQuizIndex + 1, state.quizList.length);
-    return `${typeNames[type] || type} ・ ${DIR_NAMES[state.quizDirection] || state.quizDirection} ・ ${state.isFinalReview ? "全体復習 " : ""}${at} / ${state.quizList.length}問`;
+    return `${typeNames[type] || type} ・ ${FORM_NAMES[state.quizForm] || DIR_NAMES[state.quizDirection] || state.quizDirection} ・ ${state.isFinalReview ? "全体復習 " : ""}${at} / ${state.quizList.length}問`;
   }
   function updateResumeBtn() {
     resumeQuizBtn.style.display = savedQuizzes().length ? "" : "none";
@@ -6806,6 +7009,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 新しく始めるための初期化
     quizSlot = slot;
+    quizForm = quizPrefs.form;
     quizType = scope === "tab" ? currentType : scope;
     quizDirection = quizPrefs.dirs[scope];
     quizList = (count > 0 ? pool.slice(0, count) : pool);
@@ -6871,6 +7075,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function autoSaveQuizState() {
     if (!quizList || quizList.length === 0) return;
     const state = {
+      quizForm,
       quizDirection,
       currentType,
       quizType,
@@ -6934,7 +7139,11 @@ document.addEventListener("DOMContentLoaded", () => {
     replayBtn.style.display = "block";
     if (autoPlay) playSound(item.en);
   });
-  replayBtn.addEventListener("click", () => playSound(currentQuizItem().en));
+  replayBtn.addEventListener("click", () => {
+    const cloze = currentCloze(currentQuizItem());
+    if (cloze) playTTS(cloze.sentence);
+    else playSound(currentQuizItem().en);
+  });
   enText.addEventListener("click", () => playSound(currentQuizItem().en));
   // 答えが隠れている間は、問題のまわりをタップしても答えが出る
   quizCard.addEventListener("click", e => {
@@ -7095,6 +7304,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!saved) return;
     const state = JSON.parse(saved);
     quizSlot = slot;
+    quizForm = state.quizForm || "card";
     quizDirection = state.quizDirection;
     quizType = state.quizType || state.currentType;
     quizList = refreshSavedItems(state.quizList);
