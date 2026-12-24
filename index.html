@@ -229,7 +229,8 @@
   .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
   .setting small { display: block; color: var(--muted); font-size: 12.5px; }
   .setting .control-btn { flex: none; min-height: 42px; background: var(--surface2); }
-  #offlineStatus { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  #offlineStatus, #weakBackupStatus { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .setting-btns { flex: none; display: flex; gap: 6px; }
   #editOverlay label { display: block; margin-top: 10px; font-size: 13px; color: var(--muted); }
   #editOverlay input, #editOverlay textarea { display: block; width: 100%; margin-top: 3px; padding: 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
   #editSaveBtn { margin-top: 16px; }
@@ -267,7 +268,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.1.0</span>
+  <span id="appVersion">v3.2.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -448,6 +449,9 @@
     <h3>設定とメモ</h3>
     <div class="setting"><span>発音の声<small>AI音声：全部の単語が鳴る ／ 辞書音声：人の録音を優先</small></span><button id="voiceToggleBtn" class="control-btn">AI音声</button></div>
     <div class="setting"><span>苦手な単語<small>クイズで間違えた単語が、自動で入ります</small></span><button id="weakListBtn" class="control-btn">一覧を見る</button></div>
+    <div class="setting"><span>苦手な単語の控え<small>ファイルに残しておくと、消えても元に戻せます</small></span><div class="setting-btns"><button id="weakExportBtn" class="control-btn">書き出す</button><button id="weakImportBtn" class="control-btn">読み込む</button></div></div>
+    <input id="weakImportFile" type="file" style="display:none;">
+    <div id="weakBackupStatus" role="status"></div>
 
     <h4>🔑 合鍵（GitHubのアクセストークン）</h4>
     <ul>
@@ -6071,12 +6075,16 @@ document.addEventListener("DOMContentLoaded", () => {
     else weakWords = weakWords.filter(w => !sameWord(w, type, item));
     saveWeakWords();
   }
-  // 苦手な単語を、今の単語帳の中身で返す。訳やつづりを直した単語は、もう片方が同じなら同じ単語とみなす
+  // 今の単語帳から同じ単語を探す。訳やつづりを直した単語は、もう片方が同じなら同じ単語とみなす
+  function findCurrentWord(w) {
+    const list = originalData[w.type] || [];
+    return list.find(x => x.jp === w.jp && x.en === w.en) || list.find(x => x.en === w.en) || list.find(x => x.jp === w.jp);
+  }
+  // 苦手な単語を、今の単語帳の中身で返す
   function weakItems() {
     const found = [];
     weakWords.forEach(w => {
-      const list = originalData[w.type] || [];
-      const item = list.find(x => x.jp === w.jp && x.en === w.en) || list.find(x => x.en === w.en) || list.find(x => x.jp === w.jp);
+      const item = findCurrentWord(w);
       if (item && !found.some(f => f.item === item)) found.push({ type: w.type, item });
     });
     return found;
@@ -6319,6 +6327,65 @@ document.addEventListener("DOMContentLoaded", () => {
     weakView = true;
     renderWeakList();
     window.scrollTo(0, 0);
+  });
+
+  // --- 苦手な単語の控え：ファイルに書き出して、消えたときや機種変更のときに読み込む ---
+  const WEAK_BACKUP_KEY = "weakBackupDate";
+  const weakBackupStatus = document.getElementById("weakBackupStatus");
+  const weakImportFile = document.getElementById("weakImportFile");
+  function showWeakBackupStatus(message) {
+    let last = "";
+    try { last = localStorage.getItem(WEAK_BACKUP_KEY) || ""; } catch (e) {}
+    weakBackupStatus.textContent = `${message ? message + " ／ " : ""}今の苦手な単語：${weakItems().length}語 ／ 最後に書き出した日：${last || "まだ"}`;
+  }
+  document.getElementById("openInfoBtn").addEventListener("click", () => showWeakBackupStatus());
+
+  document.getElementById("weakExportBtn").addEventListener("click", async () => {
+    const words = weakItems().map(w => ({ type: w.type, jp: w.item.jp, en: w.item.en }));
+    if (!words.length) { showWeakBackupStatus("書き出す単語がありません"); return; }
+    const d = new Date();
+    const today = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+    // iPhone の共有で断られにくいように、中身は JSON でも .txt にする
+    const file = new File([JSON.stringify({ weakWords: words }, null, 1)], `nigate-${today}.txt`, { type: "text/plain" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(file);
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+    } catch (e) {
+      showWeakBackupStatus(e.name === "AbortError" ? "書き出しをやめました" : "書き出せませんでした");
+      return;
+    }
+    try { localStorage.setItem(WEAK_BACKUP_KEY, today); } catch (e) {}
+    showWeakBackupStatus(`${words.length}語を書き出しました`);
+  });
+
+  document.getElementById("weakImportBtn").addEventListener("click", () => weakImportFile.click());
+  // 今の苦手な単語は消さず、足りない分だけ足す
+  weakImportFile.addEventListener("change", async () => {
+    const file = weakImportFile.files[0];
+    if (!file) return;
+    let words = null;
+    try { words = JSON.parse(await file.text()).weakWords; } catch (e) {}
+    weakImportFile.value = "";
+    if (!Array.isArray(words)) { showWeakBackupStatus("苦手な単語の控えではないファイルです"); return; }
+    const already = new Set(weakItems().map(w => w.item));
+    let added = 0, missing = 0;
+    words.forEach(w => {
+      const item = w && Object.keys(originalData).includes(w.type) ? findCurrentWord(w) : null;
+      if (!item) { missing++; return; }
+      if (already.has(item)) return;
+      already.add(item);
+      setWeak(w.type, item, true);
+      added++;
+    });
+    showWeakBackupStatus(`${added}語を足しました${missing ? `（今の単語帳にない${missing}語は飛ばしました）` : ""}`);
+    refreshList();
   });
 
   function runSearch() {
