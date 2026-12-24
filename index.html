@@ -149,6 +149,8 @@
   .seg button.on { border-color: var(--blue); background: rgba(59,140,255,0.22); font-weight: bold; }
   .seg button.on small { color: #b9d5ff; font-weight: normal; }
   .seg button:disabled { opacity: 0.4; }
+  #dueNote { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  #openQuizBtn small { display: block; font-size: 11px; font-weight: normal; line-height: 1.2; white-space: nowrap; }
   #quizSheetBox > .big-btn { margin-top: 18px; }
   .saved-quiz { display: flex; gap: 6px; margin-bottom: 8px; }
   .saved-quiz .go { flex: 1; min-height: 52px; padding: 6px 14px; border: none; border-radius: 12px; background: var(--orange); color: #1c1200; font-weight: bold; text-align: left; line-height: 1.3; }
@@ -268,7 +270,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.2.0</span>
+  <span id="appVersion">v3.3.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -323,6 +325,7 @@
     <div id="savedQuizList"></div>
     <div class="row-label">出題する単語</div>
     <div class="seg" id="scopeSeg"></div>
+    <p id="dueNote"></p>
     <div class="row-label">問題 → 答え</div>
     <div class="seg" id="dirSeg"></div>
     <div class="row-label">問題の数</div>
@@ -449,7 +452,7 @@
     <h3>設定とメモ</h3>
     <div class="setting"><span>発音の声<small>AI音声：全部の単語が鳴る ／ 辞書音声：人の録音を優先</small></span><button id="voiceToggleBtn" class="control-btn">AI音声</button></div>
     <div class="setting"><span>苦手な単語<small>クイズで間違えた単語が、自動で入ります</small></span><button id="weakListBtn" class="control-btn">一覧を見る</button></div>
-    <div class="setting"><span>苦手な単語の控え<small>ファイルに残しておくと、消えても元に戻せます</small></span><div class="setting-btns"><button id="weakExportBtn" class="control-btn">書き出す</button><button id="weakImportBtn" class="control-btn">読み込む</button></div></div>
+    <div class="setting"><span>苦手と復習の控え<small>苦手な単語と「今日の復習」の予定をファイルに残すと、消えても元に戻せます</small></span><div class="setting-btns"><button id="weakExportBtn" class="control-btn">書き出す</button><button id="weakImportBtn" class="control-btn">読み込む</button></div></div>
     <input id="weakImportFile" type="file" style="display:none;">
     <div id="weakBackupStatus" role="status"></div>
 
@@ -6090,6 +6093,75 @@ document.addEventListener("DOMContentLoaded", () => {
     return found;
   }
 
+  // --- 日をあけて復習：クイズで答えた単語を、間をあけてもう一度出す。端末に保存 ---
+  // 正解するたびに次までの日数がのび、間違えると最初（1日後）に戻る
+  const SRS_KEY = "srsRecords";
+  const SRS_DAYS = [1, 3, 7, 14, 30, 90];
+  let srs = {};   // "品詞\t日本語\t英語" → [何段目か, 次に出す日（todayNumber と同じ数え方）]
+  try { srs = JSON.parse(localStorage.getItem(SRS_KEY) || "{}") || {}; } catch (e) {}
+  const srsKey = (type, item) => `${type}\t${item.jp}\t${item.en}`;
+  function saveSrs() {
+    try { localStorage.setItem(SRS_KEY, JSON.stringify(srs)); } catch (e) {}
+  }
+  // 端末の時計で数えた「何日目か」。夜0時に1つ増える
+  function todayNumber() {
+    const now = new Date();
+    return Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  }
+  // 前の記録（なければ null）と正解・不正解から、次の記録を作る
+  function nextSrs(before, correct) {
+    const today = todayNumber();
+    if (!correct || !before) return [0, today + SRS_DAYS[0]];
+    if (before[1] > today) return before; // 予定の日より前の正解では、間をのばさない
+    const step = Math.min(before[0] + 1, SRS_DAYS.length - 1);
+    return [step, today + SRS_DAYS[step]];
+  }
+  // クイズの答えを記録する。「前へ」で答え直したときは、答える前の記録から数え直す
+  function recordSrs(item, correct) {
+    const type = item._type || quizType;
+    if (!originalData[type]) return;
+    const key = srsKey(type, item);
+    if (item._srs === undefined) item._srs = srs[key] || null;
+    srs[key] = nextSrs(item._srs, correct);
+    saveSrs();
+    updateDueBadge();
+  }
+  // 記録がある単語を、今の単語帳の中身で返す。訳やつづりを直した単語は、新しいほうに記録を移す
+  function srsItems() {
+    const byKey = new Map();
+    for (const type in originalData) originalData[type].forEach(item => byKey.set(srsKey(type, item), { type, item }));
+    const found = [];
+    let moved = false;
+    Object.keys(srs).forEach(key => {
+      let hit = byKey.get(key), rec = srs[key];
+      if (!hit) {
+        const [type, jp, en] = key.split("\t");
+        const item = findCurrentWord({ type, jp, en });
+        const newKey = item && srsKey(type, item);
+        if (!item || srs[newKey]) return;
+        srs[newKey] = rec;
+        delete srs[key];
+        moved = true;
+        hit = { type, item };
+      }
+      found.push({ ...hit, step: rec[0], due: rec[1] });
+    });
+    if (moved) saveSrs();
+    return found;
+  }
+  // 今日の復習に出す単語。予定の日が古いものから
+  function dueItems() {
+    const today = todayNumber();
+    return srsItems().filter(w => w.due <= today).sort((a, b) => a.due - b.due);
+  }
+  // 下の「クイズ」ボタンに、今日の復習の数を出す
+  function updateDueBadge() {
+    const n = dueItems().length;
+    document.getElementById("openQuizBtn").innerHTML = "クイズ" + (n ? `<small>今日の復習 ${n}</small>` : "");
+  }
+  // 日付が変わってから開き直したときのため
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) updateDueBadge(); });
+
   // --- 単語リスト ---
   function shuffleArray(arr) {
     const a = arr.slice();
@@ -6329,24 +6401,25 @@ document.addEventListener("DOMContentLoaded", () => {
     window.scrollTo(0, 0);
   });
 
-  // --- 苦手な単語の控え：ファイルに書き出して、消えたときや機種変更のときに読み込む ---
+  // --- 苦手な単語と復習の予定の控え：ファイルに書き出して、消えたときや機種変更のときに読み込む ---
   const WEAK_BACKUP_KEY = "weakBackupDate";
   const weakBackupStatus = document.getElementById("weakBackupStatus");
   const weakImportFile = document.getElementById("weakImportFile");
   function showWeakBackupStatus(message) {
     let last = "";
     try { last = localStorage.getItem(WEAK_BACKUP_KEY) || ""; } catch (e) {}
-    weakBackupStatus.textContent = `${message ? message + " ／ " : ""}今の苦手な単語：${weakItems().length}語 ／ 最後に書き出した日：${last || "まだ"}`;
+    weakBackupStatus.textContent = `${message ? message + " ／ " : ""}苦手：${weakItems().length}語 ／ 復習の予定：${srsItems().length}語 ／ 最後に書き出した日：${last || "まだ"}`;
   }
   document.getElementById("openInfoBtn").addEventListener("click", () => showWeakBackupStatus());
 
   document.getElementById("weakExportBtn").addEventListener("click", async () => {
     const words = weakItems().map(w => ({ type: w.type, jp: w.item.jp, en: w.item.en }));
-    if (!words.length) { showWeakBackupStatus("書き出す単語がありません"); return; }
+    const plans = srsItems().map(w => ({ type: w.type, jp: w.item.jp, en: w.item.en, step: w.step, due: w.due }));
+    if (!words.length && !plans.length) { showWeakBackupStatus("書き出す単語がありません"); return; }
     const d = new Date();
     const today = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
     // iPhone の共有で断られにくいように、中身は JSON でも .txt にする
-    const file = new File([JSON.stringify({ weakWords: words }, null, 1)], `nigate-${today}.txt`, { type: "text/plain" });
+    const file = new File([JSON.stringify({ weakWords: words, srs: plans }, null, 1)], `tangocho-${today}.txt`, { type: "text/plain" });
     try {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file] });
@@ -6362,18 +6435,22 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     try { localStorage.setItem(WEAK_BACKUP_KEY, today); } catch (e) {}
-    showWeakBackupStatus(`${words.length}語を書き出しました`);
+    showWeakBackupStatus(`苦手 ${words.length}語・復習の予定 ${plans.length}語を書き出しました`);
   });
 
   document.getElementById("weakImportBtn").addEventListener("click", () => weakImportFile.click());
-  // 今の苦手な単語は消さず、足りない分だけ足す
+  // 今ある記録は消さず、足りない分だけ足す
   weakImportFile.addEventListener("change", async () => {
     const file = weakImportFile.files[0];
     if (!file) return;
-    let words = null;
-    try { words = JSON.parse(await file.text()).weakWords; } catch (e) {}
+    let words = null, plans = [];
+    try {
+      const data = JSON.parse(await file.text());
+      words = data.weakWords;
+      if (Array.isArray(data.srs)) plans = data.srs; // 前の版の控えには入っていない
+    } catch (e) {}
     weakImportFile.value = "";
-    if (!Array.isArray(words)) { showWeakBackupStatus("苦手な単語の控えではないファイルです"); return; }
+    if (!Array.isArray(words)) { showWeakBackupStatus("この単語帳の控えではないファイルです"); return; }
     const already = new Set(weakItems().map(w => w.item));
     let added = 0, missing = 0;
     words.forEach(w => {
@@ -6384,7 +6461,19 @@ document.addEventListener("DOMContentLoaded", () => {
       setWeak(w.type, item, true);
       added++;
     });
-    showWeakBackupStatus(`${added}語を足しました${missing ? `（今の単語帳にない${missing}語は飛ばしました）` : ""}`);
+    srsItems(); // 直した単語の記録を、先に新しいほうへ移しておく
+    let addedPlans = 0;
+    plans.forEach(w => {
+      const item = w && Object.keys(originalData).includes(w.type) ? findCurrentWord(w) : null;
+      if (!item || !SRS_DAYS[w.step] || !Number.isInteger(w.due)) { missing++; return; }
+      const key = srsKey(w.type, item);
+      if (srs[key]) return;
+      srs[key] = [w.step, w.due];
+      addedPlans++;
+    });
+    saveSrs();
+    updateDueBadge();
+    showWeakBackupStatus(`苦手 ${added}語・復習の予定 ${addedPlans}語を足しました${missing ? `（今の単語帳にない${missing}件は飛ばしました）` : ""}`);
     refreshList();
   });
 
@@ -6458,7 +6547,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // クイズ画面左上の「何のクイズ中か」の表示
   function updateQuizModeLabel() {
     quizModeLabel.textContent = `${typeNames[quizType] || quizType} ・ ${DIR_NAMES[quizDirection] || quizDirection}`;
-    const color = quizType === "all" ? "#6c757d" : quizType === "weak" ? "#c23b40" : categoryColors[quizType] || "#555";
+    const color = quizType === "all" ? "#6c757d" : quizType === "weak" ? "#c23b40" : quizType === "due" ? "#2f9e5b" : categoryColors[quizType] || "#555";
     // 明るい色の品詞でも白い文字が読めるよう、少し暗くする
     quizModeLabel.style.setProperty("--mode-color", `color-mix(in srgb, ${color} 72%, #000)`);
   }
@@ -6484,7 +6573,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function resetHint(item) {
     const type = item && item._type;
-    hintRow.style.display = (quizType === "all" || quizType === "weak") && type ? "flex" : "none";
+    hintRow.style.display = ["all", "weak", "due"].includes(quizType) && type ? "flex" : "none";
     hintBtn.style.display = "inline-block";
     hintText.style.display = "none";
     if (type) {
@@ -6568,10 +6657,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // --- クイズ：設定画面 ---
-  // 出題する単語（このタブ／全体／苦手）・向き・問題数を選ぶ。向きは出題ごとに、全部まとめて端末に覚えておく
+  // 出題する単語（このタブ／全体／苦手／今日の復習）・向き・問題数を選ぶ。向きは出題ごとに、全部まとめて端末に覚えておく
   const quizSheet = document.getElementById("quizSheet");
   const DIR_NAMES = { "J→E": "日 → 英", "E→J": "英 → 日", "ランダム": "ランダム" };
-  const quizPrefs = { scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E" }, count: 0 };
+  const quizPrefs = { scope: "tab", dirs: { tab: "J→E", all: "ランダム", weak: "J→E", due: "J→E" }, count: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem("quizPrefs") || "{}");
     Object.assign(quizPrefs, saved, { dirs: { ...quizPrefs.dirs, ...saved.dirs } });
@@ -6581,6 +6670,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function quizPool(scope) {
     if (scope === "all") return Object.keys(originalData).flatMap(type => originalData[type].map(item => ({ ...item, _type: type })));
     if (scope === "weak") return weakItems().map(w => ({ ...w.item, _type: w.type }));
+    if (scope === "due") return dueItems().map(w => ({ ...w.item, _type: w.type }));
     return currentList[currentType].map(item => ({ ...item, _type: currentType }));
   }
 
@@ -6604,14 +6694,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderQuizSheet() {
-    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: weakItems().length };
-    if (quizPrefs.scope === "weak" && !sizes.weak) quizPrefs.scope = "tab";
+    const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: weakItems().length, due: dueItems().length };
+    if (!sizes[quizPrefs.scope]) quizPrefs.scope = "tab";
     const scope = quizPrefs.scope;
     renderSeg("scopeSeg", [
       ["tab", typeNames[currentType], `${sizes.tab}語`],
       ["all", "全体", `${sizes.all}語`],
-      ["weak", "苦手", `${sizes.weak}語`, !sizes.weak]
+      ["weak", "苦手", `${sizes.weak}語`, !sizes.weak],
+      ["due", "今日の復習", `${sizes.due}語`, !sizes.due]
     ], scope, v => { quizPrefs.scope = v; });
+    renderDueNote(scope);
     renderSeg("dirSeg", Object.entries(DIR_NAMES), quizPrefs.dirs[scope], v => { quizPrefs.dirs[scope] = v; });
     renderSeg("countSeg", [[20, "20問"], [50, "50問"], [100, "100問"], [0, "全部"]], quizPrefs.count, v => { quizPrefs.count = v; });
     const n = quizPrefs.count ? Math.min(quizPrefs.count, sizes[scope]) : sizes[scope];
@@ -6646,6 +6738,20 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // 今日の復習の説明。今日の分がないときは、次にいつ出るかを知らせる
+  function renderDueNote(scope) {
+    const note = document.getElementById("dueNote");
+    const all = srsItems(), today = todayNumber();
+    const hasDue = all.some(w => w.due <= today);
+    if (!all.length) note.textContent = "クイズで答えた単語は、1日後・3日後・1週間後…と間をあけて「今日の復習」に出ます。";
+    else if (!hasDue) {
+      const next = Math.min(...all.map(w => w.due));
+      const when = next - today === 1 ? "明日" : `${next - today}日後`;
+      note.textContent = `今日の復習はありません。次は${when}（${all.filter(w => w.due === next).length}語）。`;
+    } else note.textContent = scope === "due" ? "正解すると次に出るまでの日数がのび、間違えると明日また出ます。" : "";
+    note.style.display = note.textContent ? "" : "none";
+  }
+
   function closeQuizSheet() { quizSheet.style.display = "none"; }
   document.getElementById("openQuizBtn").addEventListener("click", () => {
     renderQuizSheet();
@@ -6656,7 +6762,7 @@ document.addEventListener("DOMContentLoaded", () => {
   startQuizBtn.addEventListener("click", startQuiz);
 
   // --- クイズ：保存する場所 ---
-  // 「全部」のクイズと、短いクイズ（問題数を決めたもの・苦手）は別々に保存する。
+  // 「全部」のクイズと、短いクイズ（問題数を決めたもの・苦手・今日の復習）は別々に保存する。
   // 長いクイズの途中で短いクイズをやっても、長いほうの続きは消えない
   const MAIN_SLOT = "savedQuiz";
   const MINI_SLOT = "savedQuizMini";
@@ -6683,12 +6789,16 @@ document.addEventListener("DOMContentLoaded", () => {
   tabButtons.forEach(btn => { typeNames[btn.getAttribute("data-type")] = btn.textContent; });
   typeNames.all = "全体";
   typeNames.weak = "苦手";
+  typeNames.due = "今日の復習";
+  updateDueBadge();
 
   function startQuiz() {
     const { scope, count } = quizPrefs;
-    const pool = shuffleArray(quizPool(scope));
+    // 今日の復習で問題数を決めたときは、予定の日が古いものから選ぶ
+    const all = quizPool(scope);
+    const pool = shuffleArray(scope === "due" && count > 0 ? all.slice(0, count) : all);
     if (pool.length === 0) return;
-    const short = scope === "weak" || (count > 0 && count < pool.length);
+    const short = scope === "weak" || scope === "due" || (count > 0 && count < pool.length);
     const slot = short ? MINI_SLOT : MAIN_SLOT;
     // 同じ場所に途中のクイズがあるときだけ確認する
     const old = savedQuizzes().find(s => s.slot === slot);
@@ -6914,6 +7024,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const currentItem = quizList[currentQuizIndex];
     // 苦手クイズで（復習ではなく1回目に）正解したら苦手から外す。「不正解」の押し間違いを直したときも外す
     if (!isFinalReview && (quizType === "weak" || wrongQuizList.includes(currentItem))) setWeak(currentItem._type || quizType, currentItem, false);
+    if (!isFinalReview) recordSrs(currentItem, true);
     removeFrom(wrongQuizList, currentItem);
     removeFrom(currentBatchWrong, currentItem);
     advanceQuiz();
@@ -6929,6 +7040,7 @@ document.addEventListener("DOMContentLoaded", () => {
     addTo(currentBatchWrong, currentItem);
     addTo(wrongQuizList, currentItem);
     setWeak(currentItem._type || quizType, currentItem, true);
+    if (!isFinalReview) recordSrs(currentItem, false);
     advanceQuiz();
   });
 
