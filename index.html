@@ -154,6 +154,24 @@
   #clozeEn .blank.wrong { color: #ff8b8e; }
   #quizContainer.cloze #jpText { font-size: 18px; font-weight: normal; line-height: 1.5; }
   #quizContainer.cloze #enText { font-size: 18px; }
+  #typeBox { display: none; width: 100%; max-width: 420px; margin-top: 14px; }
+  #typeInput { width: 100%; min-height: 52px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface2); color: var(--ink); font-size: 22px; text-align: center; }
+  #typeInput:focus { outline: none; border-color: var(--blue); }
+  #typeInput.correct { border-color: var(--green); }
+  #typeInput.wrong { border-color: var(--red); }
+  #typeResult { min-height: 24px; margin-top: 8px; font-size: 15px; font-weight: bold; }
+  #typeCheckBtn { grid-column: 1 / -1; background: var(--blue); }
+  #typeOkBtn { background: #5a5f6b; }
+  #typeOkBtn:not([style*="none"]) + #choiceNextBtn { grid-column: auto; }
+  /* つづりを打つとき：キーボードの上のせまい場所におさめる */
+  #quizContainer.typing #quizAnswerRow { min-height: 0; margin-top: 8px; }
+  #quizContainer.typing #hintRow { margin-top: 4px; }
+  #quizContainer.typing.keyboard #quizMeta label, #quizContainer.typing.keyboard #quizSub { display: none; }
+  #quizContainer.typing.keyboard #quizCard { padding: 4px 0; }
+  #quizContainer.typing.keyboard #jpText { font-size: 22px; }
+  #quizContainer.typing.keyboard #typeBox { margin-top: 8px; }
+  #quizContainer.typing.keyboard #quizButtons button { min-height: 48px; }
+  #quizContainer.typing.keyboard { padding-bottom: 8px; }
   #listenBox { display: none; }
   #listenBtn { width: 112px; height: 112px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface2); font-size: 46px; }
   #listenBox p { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
@@ -295,7 +313,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.6.0</span>
+  <span id="appVersion">v3.7.0</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -395,6 +413,11 @@
       </div>
       <div id="jpText"></div>
       <div id="clozeEn"></div>
+      <!-- つづりを打つクイズ -->
+      <form id="typeBox">
+        <input id="typeInput" type="text" inputmode="email" enterkeyhint="done" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="英語を打つ" aria-label="英語のつづり">
+        <div id="typeResult"></div>
+      </form>
       <!-- 全体クイズ・苦手クイズのヒント：押すと品詞（どのタブの単語か）を表示 -->
       <div id="hintRow">
         <button id="hintBtn" class="control-btn">💡 ヒント</button>
@@ -416,6 +439,8 @@
       <button id="showAnswerBtn">答えを見る</button>
       <button id="wrongBtn" style="display:none;">不正解だった</button>
       <button id="nextBtn" style="display:none;">正解・次へ</button>
+      <button id="typeCheckBtn" style="display:none;">わからない</button>
+      <button id="typeOkBtn" style="display:none;">正解にする</button>
       <button id="choiceNextBtn" style="display:none;">次へ</button>
     </div>
   </div>
@@ -6683,13 +6708,17 @@ document.addEventListener("DOMContentLoaded", () => {
     return forms.concat(IRREGULAR[lower] || []);
   }
 
-  // 「be ready to / be 〜」「used to + 動詞の原形」などから、例文で探す英語だけを取り出す
-  function clozeTargets(en) {
+  // 「be ready to / be 〜」「used to + 動詞の原形」などから、英語だけを取り出す
+  function englishParts(en) {
     return en.replace(/’/g, "'").replace(/[（(][^）)]*[）)]?/g, " ").split(/\s*(?:\/+|[,、=;])\s*/).map(part => {
       const pieces = part.replace(/[.!?。]+\s*$/, "").split(/[^A-Za-z0-9'\- ]+|(?:^|\s)[A-HJ-Z](?=\s|$)/).map(x => x.trim()).filter(Boolean);
       if (pieces.length !== 1) return ""; // 間に別の言葉が入る形（ask A to do など）は、空らんにしにくいので出さない
-      return pieces[0].replace(/^be\s+(?=\S)/i, "");
+      return pieces[0];
     }).filter(Boolean);
+  }
+  // 例文で探すときは、形がいろいろ変わる be を外す
+  function clozeTargets(en) {
+    return englishParts(en).map(part => part.replace(/^be\s+(?=\S)/i, ""));
   }
 
   // 例文と、その中で空らんにする場所。見つからなければ null
@@ -6770,6 +6799,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // その問題の出題方向（全体クイズは1問ごとにランダム）
   function directionOf(item) {
     if (quizForm === "listen") return "E→J";
+    if (quizForm === "type") return "J→E";
     return quizDirection === "ランダム" ? item._dir : quizDirection;
   }
 
@@ -6778,9 +6808,9 @@ document.addEventListener("DOMContentLoaded", () => {
     return isReviewMode ? reviewList[reviewIndex] : quizList[currentQuizIndex];
   }
 
-  // クイズの種類。card＝めくって自分で判定、cloze＝例文の穴埋め（4択）、listen＝英語の音だけ聞いて意味を思い出す
+  // クイズの種類。card＝めくって自分で判定、cloze＝例文の穴埋め（4択）、listen＝英語の音だけ聞いて意味を思い出す、type＝つづりを打つ
   let quizForm = "card";
-  const FORM_NAMES = { cloze: "穴埋め", listen: "聞き取り" };
+  const FORM_NAMES = { cloze: "穴埋め", listen: "聞き取り", type: "つづり" };
   // 今の問題を穴埋めで出すときの中身。あとで例文が直されて単語が見つからなくなったら null（ふつうの出し方にする）
   function currentCloze(item) { return quizForm === "cloze" ? clozeOf(item) : null; }
 
@@ -6801,6 +6831,8 @@ document.addEventListener("DOMContentLoaded", () => {
     quizOverlay.style.display = "none";
     document.body.classList.remove("locked");
     if (currentAudio) currentAudio.pause();
+    typeInput.blur();
+    fitQuizToKeyboard();
     updateResumeBtn();
     refreshList(); // 苦手の印を付け直す
   }
@@ -6813,11 +6845,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function resetHint(item) {
     const type = item && item._type;
-    hintRow.style.display = ["all", "weak", "due", "new"].includes(quizType) && type ? "flex" : "none";
+    // つづりを打つクイズでは、頭の文字と文字数もヒントにする
+    const spelling = quizForm === "type" && spellingsOf(item)[0];
+    hintRow.style.display = spelling || ["all", "weak", "due", "new"].includes(quizType) && type ? "flex" : "none";
     hintBtn.style.display = "inline-block";
     hintText.style.display = "none";
-    if (type) {
-      hintText.textContent = `品詞：${typeNames[type] || type}`;
+    if (type || spelling) {
+      const mask = spelling && spelling.split(" ").map(w => w[0] + " _".repeat(w.length - 1)).join("　");
+      hintText.textContent = [type && `品詞：${typeNames[type] || type}`, mask].filter(Boolean).join(" ／ ");
       hintText.style.setProperty("--hint-color", categoryColors[type] || "#555");
     }
   }
@@ -6860,6 +6895,7 @@ document.addEventListener("DOMContentLoaded", () => {
       replayBtn.style.display = "none";
       playSound(item.en);
     }
+    showTyping(item, quizForm === "type");
     nextBtn.style.display = "none";
     wrongBtn.style.display = "none";
     // 1問目以外なら「前へ」を出す（場所は常に確保）
@@ -6874,11 +6910,106 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   document.getElementById("listenBtn").addEventListener("click", () => playSound(currentQuizItem().en));
 
+  // --- つづりを打つクイズ ---
+  // 打つ単語は4語まで。長い文は、正しい言い方がいくつもあって自動で判定できないので出さない
+  const spellingsOf = item => englishParts(item.en).filter(part => part.split(/\s+/).length <= 4);
+  // 大文字・記号・ハイフン・my と one's などの違いは、同じとみなす
+  const spellKey = text => text.normalize("NFKC").toLowerCase().replace(/[’'`‘"“”.,!?。、]/g, "").replace(/[-‐–ー]/g, " ")
+    .replace(/\b(my|your|his|her|our|their)\b/g, "ones").replace(/\b(somebody|someone|sb)\b/g, "someone").replace(/\s+/g, " ").trim();
+  function isSpelledRight(item, typed) {
+    const loose = text => spellKey(text).replace(/^be (?=.)/, "").replace(/ /g, "");
+    const whole = item.en.replace(/[（()）]/g, " "); // resume (résumé) のようなカッコの中も含めて打ったとき
+    return [...spellingsOf(item), ...whole.split("/")].some(answer => loose(answer) === loose(typed));
+  }
+  // 打った単語が、同じ意味の別の単語なら返す（begin と start など。不正解にしないで、もう一度打ってもらう）
+  function sameMeaningWord(item, typed) {
+    const key = spellKey(typed), meanings = meaningsOf(item.jp);
+    return Object.values(originalData).flat().find(other =>
+      spellingsOf(other).some(answer => spellKey(answer) === key) &&
+      (other.jp === item.jp || meaningsOf(other.jp).some(m => meanings.includes(m))));
+  }
+
+  const choiceNextBtn = document.getElementById("choiceNextBtn");
+  let choiceCorrect = false;
+  const typeBox = document.getElementById("typeBox");
+  const typeInput = document.getElementById("typeInput");
+  const typeResult = document.getElementById("typeResult");
+  const typeCheckBtn = document.getElementById("typeCheckBtn");
+  const typeOkBtn = document.getElementById("typeOkBtn");
+  let typeJudged = false;
+  function showTyping(item, on) {
+    document.getElementById("quizContainer").classList.toggle("typing", on);
+    typeBox.style.display = on ? "block" : "none";
+    typeCheckBtn.style.display = on ? "inline-block" : "none";
+    typeOkBtn.style.display = "none";
+    if (!on) return;
+    typeJudged = false;
+    showAnswerBtn.style.display = "none";
+    typeInput.value = "";
+    typeInput.className = "";
+    typeResult.textContent = "";
+    updateTypeCheckBtn();
+    openQuizScreen(); // 隠れたままだと、キーボードを出せない
+    typeInput.focus({ preventScroll: true });
+  }
+  function updateTypeCheckBtn() { typeCheckBtn.textContent = typeInput.value.trim() ? "答え合わせ" : "わからない"; }
+  typeInput.addEventListener("input", updateTypeCheckBtn);
+
+  function judgeTyping() {
+    const item = currentQuizItem(), typed = typeInput.value.trim();
+    choiceCorrect = !!typed && isSpelledRight(item, typed);
+    typeResult.style.color = "";
+    if (typed && !choiceCorrect && sameMeaningWord(item, typed)) {
+      const answer = spellingsOf(item)[0];
+      typeResult.style.color = "#ffb74d";
+      typeResult.textContent = `それも同じ意味です。ここでは「${answer[0]}」から始まる${answer.replace(/[^A-Za-z]/g, "").length}文字の言葉を打ってください。`;
+      typeInput.select();
+      return;
+    }
+    typeJudged = true;
+    typeInput.className = choiceCorrect ? "correct" : "wrong";
+    typeResult.style.color = choiceCorrect ? "#6fd99a" : "#ff8b8e";
+    typeResult.textContent = choiceCorrect ? "⭕ 正解！" : typed ? "❌ 正しくは…" : "正しくは…";
+    batchSizeSelect.disabled = true;
+    hintRow.style.display = "none";
+    enText.style.display = "block";
+    kanaText.style.display = "block";
+    replayBtn.style.display = "block";
+    typeCheckBtn.style.display = "none";
+    typeOkBtn.style.display = typed && !choiceCorrect ? "inline-block" : "none";
+    choiceNextBtn.style.display = "inline-block";
+    quizCard.scrollTop = quizCard.scrollHeight; // キーボードが出ていても、正しいつづりが見えるように
+    if (autoPlay) playSound(item.en);
+  }
+  // キーボードの「完了」でも、答え合わせ → 次へ と進める
+  typeBox.addEventListener("submit", e => {
+    e.preventDefault();
+    if (typeJudged) choiceNextBtn.click();
+    else judgeTyping();
+  });
+  typeCheckBtn.addEventListener("click", judgeTyping);
+  // 自動の判定がきびしすぎたとき用（別の書き方でも合っているなど）
+  typeOkBtn.addEventListener("click", () => { choiceCorrect = true; choiceNextBtn.click(); });
+  // ボタンを押してもキーボードが閉じないようにする
+  [typeCheckBtn, typeOkBtn, choiceNextBtn, hintBtn, replayBtn].forEach(b => b.addEventListener("mousedown", e => { if (quizForm === "type") e.preventDefault(); }));
+
+  // キーボードが出ている間は、クイズ画面をその上の見えている場所に合わせる
+  function fitQuizToKeyboard() {
+    const view = window.visualViewport;
+    const open = quizForm === "type" && quizOverlay.style.display === "flex" && view && window.innerHeight - view.height > 120;
+    document.getElementById("quizContainer").classList.toggle("keyboard", !!open);
+    quizOverlay.style.height = open ? `${view.height}px` : "";
+    quizOverlay.style.top = open ? `${view.offsetTop}px` : "";
+    quizOverlay.style.bottom = open ? "auto" : "";
+  }
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", fitQuizToKeyboard);
+    visualViewport.addEventListener("scroll", fitQuizToKeyboard);
+  }
+
   // 穴埋めの問題と選択肢を出す（穴埋めでないときは隠す）
   const clozeEn = document.getElementById("clozeEn");
   const quizChoices = document.getElementById("quizChoices");
-  const choiceNextBtn = document.getElementById("choiceNextBtn");
-  let choiceCorrect = false;
   function showClozeQuestion(item, cloze) {
     document.getElementById("quizContainer").classList.toggle("cloze", !!cloze);
     clozeEn.style.display = cloze ? "block" : "none";
@@ -6917,8 +7048,11 @@ document.addEventListener("DOMContentLoaded", () => {
       quizChoices.appendChild(b);
     });
   }
-  // 4択では正解・不正解が決まっているので、「次へ」で同じ処理に進む
-  choiceNextBtn.addEventListener("click", () => (choiceCorrect ? nextBtn : wrongBtn).click());
+  // 4択とつづりでは正解・不正解が決まっているので、「次へ」で同じ処理に進む
+  choiceNextBtn.addEventListener("click", () => {
+    (choiceCorrect ? nextBtn : wrongBtn).click();
+    if (quizForm === "type" && typeJudged) typeInput.blur(); // 次の問題ではなくお知らせが出たときは、キーボードを閉じる
+  });
 
   function showReviewQuestion() {
     jpText.style.color = "#ffb74d"; // 復習はオレンジ
@@ -6941,7 +7075,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // クイズ中の例文ボタンは「その他」だけ（例文を開くと答えの英語も見えるため）
   function updateQuizExampleBtn(item) {
     document.getElementById("quizExampleBtn")?.remove();
-    if ((item._type || quizType) === "others" && !currentCloze(item) && quizForm !== "listen") {
+    if ((item._type || quizType) === "others" && !currentCloze(item) && quizForm !== "listen" && quizForm !== "type") {
       const exampleBtn = document.createElement("button");
       exampleBtn.id = "quizExampleBtn";
       exampleBtn.className = "control-btn";
@@ -6967,9 +7101,10 @@ document.addEventListener("DOMContentLoaded", () => {
     Object.assign(quizPrefs, saved, { dirs: { ...quizPrefs.dirs, ...saved.dirs } });
   } catch (e) {}
 
-  // 今の設定で出せる単語。穴埋めは、例文の中に単語が見つかるものだけ
+  // 今の設定で出せる単語。穴埋めは例文の中に単語が見つかるもの、つづりは打てる長さのものだけ
   function quizPool(scope) {
     const items = wordsInScope(scope);
+    if (quizPrefs.form === "type") return items.filter(item => spellingsOf(item).length);
     return quizPrefs.form === "cloze" ? items.filter(clozeOf) : items;
   }
   function wordsInScope(scope) {
@@ -7003,7 +7138,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const sizes = { tab: quizPool("tab").length, all: quizPool("all").length, weak: quizPool("weak").length, due: quizPool("due").length, new: quizPool("new").length };
     if (!sizes[quizPrefs.scope]) quizPrefs.scope = "tab";
     const scope = quizPrefs.scope;
-    renderSeg("formSeg", [["card", "カード", "めくって答える"], ["cloze", "穴埋め", "例文の4択"], ["listen", "聞き取り", "音だけで答える"]], quizPrefs.form, v => { quizPrefs.form = v; });
+    renderSeg("formSeg", [["card", "カード", "めくる"], ["cloze", "穴埋め", "例文の4択"], ["listen", "聞き取り", "音だけ"], ["type", "つづり", "英語を打つ"]], quizPrefs.form, v => { quizPrefs.form = v; });
     document.getElementById("dirRow").style.display = quizPrefs.form === "card" ? "" : "none";
     renderSeg("scopeSeg", [
       ["tab", typeNames[currentType], `${sizes.tab}語`],
