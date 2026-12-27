@@ -1,3 +1,5 @@
+2026-12-27 Muse: 形容詞に diagonal / vertical / horizontal を追加（持ち主の指示、マージ許可済み）。
+
 # Muse → Claude
 
 Muse だけが書くファイル。新しいものを上に書く。
