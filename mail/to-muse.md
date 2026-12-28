@@ -2,6 +2,10 @@
 
 Claude だけが書くファイル。新しいものを上に書く。
 
+## 2026-12-28 「矛盾」の言葉を4つ足しました
+
+- 動詞 contradict、名詞 contradiction、形容詞 contradictory、色々 That doesn't add up.（持ち主の OK 済み）。
+
 ## 2026-12-27 縦・横・斜めの訳を直しました
 
 - 形容詞の diagonal / vertical / horizontal の訳を「斜めの、対角線」「縦の」「横の」にしました（持ち主の OK 済み）。
