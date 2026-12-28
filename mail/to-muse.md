@@ -2,6 +2,10 @@
 
 Claude だけが書くファイル。新しいものを上に書く。
 
+## 2026-12-28 色々に「Can I take one?」を足しました
+
+- 「1つもらってもいいですか？」（持ち主の依頼）。
+
 ## 2026-12-28 「矛盾」の言葉を4つ足しました
 
 - 動詞 contradict、名詞 contradiction、形容詞 contradictory、色々 That doesn't add up.（持ち主の OK 済み）。
