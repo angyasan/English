@@ -321,7 +321,7 @@
 <div id="titleRow">
   <button id="homeBtn" title="最初の状態に戻す">📘 単語帳</button>
   <!-- バージョン：更新したらここの数字を上げる -->
-  <span id="appVersion">v3.9.0</span>
+  <span id="appVersion">v3.9.1</span>
   <button id="openAddBtn" class="control-btn">＋追加</button>
   <button id="editModeBtn" class="control-btn">✏️ 編集</button>
   <button id="openInfoBtn" aria-label="設定とメモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10.2"/><line x1="12" y1="10.5" x2="12" y2="17"/><line x1="10" y1="17" x2="14" y2="17"/><line x1="10.5" y1="10.5" x2="12" y2="10.5"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -545,18 +545,13 @@
     <button id="offlineDlBtn" class="control-btn">🔊 音声をまとめて保存</button>
     <div id="offlineStatus"></div>
 
-    <h4>🔊 Google の音声（AI音声）の無料枠</h4>
+    <h4>🔊 Google の音声（AI音声）</h4>
     <ul>
-      <li>期限：<span class="info-date">2027年1月14日</span></li>
-      <li>そのあとも新しい単語の音声を作り続けるには、Google Cloud のアカウントを有料版に切り替える必要があります。</li>
-    </ul>
-    <div class="info-q">Q. 期限を過ぎたら、新しい単語だけ音声が作られなくなる？すでにある音声は？</div>
-    <ul>
-      <li>止まるのは、<b>新しく追加した単語の音声づくりだけ</b>です。</li>
-      <li><b>すでにある音声</b>は mp3 ファイルとしてリポジトリ（audio フォルダ）に保存されていて、再生のときは Google にアクセスしません。期限が過ぎても消えたり鳴らなくなったりしません。</li>
-      <li><b>期限後に追加した単語</b>も、追加自体は普通にできます。AI音声がないだけで、再生すると iPhone 本体の読み上げに自動で切り替わります。GitHub から「音声生成が失敗しました」という通知メールが届くことがあります。</li>
-      <li>あとで有料版に切り替えれば、次に音声を作るタイミングで、AI音声がない単語の分もまとめて自動で作られます。</li>
-      <li>期限が来ても勝手に課金は始まりません（切り替えは自分で操作が必要）。切り替えたあとも、1日に数語追加する程度なら、ほぼ無料〜数円の見込みです。</li>
+      <li><b>有料版に切り替え済み</b>（2026年12月）。無料期間の期限（2027年1月14日）を過ぎても、新しい単語の音声は作られます。</li>
+      <li>1日に数語追加する程度なら、料金はほぼ無料〜数円の見込みです。</li>
+      <li>Google Cloud の「予算とアラート」を設定しておくと、料金が増えたときにメールで気づけます（知らせるだけで、課金は止まりません）。</li>
+      <li><b>すでにある音声</b>は audio フォルダに保存されていて、再生のときは Google にアクセスしません。</li>
+      <li>もし音声が作られなくなったら（支払い方法の期限切れなど）、iPhone 本体の読み上げに切り替わります。GitHub から「音声生成が失敗しました」というメールが届くことがあります。直せば、次に作るときにまとめて作られます。</li>
     </ul>
   </div>
 </div>
